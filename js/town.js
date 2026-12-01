@@ -262,6 +262,7 @@ export async function createTown(o) {
     const w = canvas.clientWidth || window.innerWidth, h = canvas.clientHeight || window.innerHeight; if (!w || !h) return;
     renderer.setPixelRatio(dpr); renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w < h ? 80 : 66; camera.updateProjectionMatrix(); if (post) post.setSize(); force = 4;
     haloM.uniforms.scale.value = h * dpr * .5 / Math.tan(camera.fov * Math.PI / 360);
+    st.fountain.setScale(haloM.uniforms.scale.value);
   }
   // Resolution follows the frame rate: a slower machine draws fewer pixels rather than fewer frames. The first guess
   // comes from the kind of graphics chip and the size of the window, so the street starts smooth instead of finding

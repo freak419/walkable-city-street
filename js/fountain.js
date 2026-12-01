@@ -5,18 +5,18 @@ import { Batch } from './kit.js';
 const WAVES = `
 float waveHeight(vec2 p, float y) {
   float t = fountainTime;
-  float w = 0.012 * sin(p.x * 9.0 + t * 1.4) * cos(p.y * 8.0 - t * 1.1);
+  float w = 0.009 * sin(p.x * 3.8 + p.y * 2.3 - t * .55) + 0.005 * cos(p.y * 5.0 - t * .4);
   if (y > 1.0) {
     for (int i = 0; i < 4; i++) {
       float a = float(i) * 1.5707963;
       float r = length(p - vec2(cos(a), sin(a)) * .58);
-      w += 0.009 * sin(r * 25.0 - t * 4.0) * exp(-r * 3.0);
+      w += 0.012 * sin(r * 29.0 - t * 4.5) * exp(-r * 2.6);
     }
   } else {
     for (int i = 0; i < 8; i++) {
       float a = float(i) * 0.78539816;
       float r = length(p - vec2(cos(a), sin(a)) * 1.8);
-      w += 0.006 * sin(r * 25.0 - t * 4.0) * exp(-r * 4.0);
+      w += 0.012 * sin(r * 29.0 - t * 4.5) * exp(-r * 2.8);
     }
   }
   return w;
@@ -24,22 +24,40 @@ float waveHeight(vec2 p, float y) {
 
 export function createFountain(x, z, lite) {
   const root = new THREE.Group(); root.position.set(x, 0, z);
-  const clock = { value: 0 }, water = new THREE.MeshStandardMaterial({ color: '#174c50', roughness: .2, metalness: .12, envMapIntensity: 1.8, emissive: '#142c26', emissiveIntensity: .18 });
+  const clock = { value: 0 }, scale = { value: 1 }, water = new THREE.MeshStandardMaterial({ color: '#0b262c', roughness: .06, metalness: 0, envMapIntensity: 1.3, emissive: '#000000' });
   water.onBeforeCompile = shader => {
     shader.uniforms.fountainTime = clock;
-    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nuniform float fountainTime;\nvarying vec3 fountainPos;\n' + WAVES)
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nfountainPos = position;\ntransformed.y += waveHeight(position.xz, position.y);');
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 fountainPos;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nfountainPos = position;');
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform float fountainTime;\nvarying vec3 fountainPos;\n' + WAVES)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         float h = waveHeight(fountainPos.xz, fountainPos.y);
         float dx = (waveHeight(fountainPos.xz + vec2(.025, 0.0), fountainPos.y) - h) / .025;
         float dz = (waveHeight(fountainPos.xz + vec2(0.0, .025), fountainPos.y) - h) / .025;
-        normal = normalize(normal + mat3(viewMatrix) * vec3(-dx, 0.0, -dz) * .55);`)
+        normal = normalize(normal + mat3(viewMatrix) * vec3(-dx, 0.0, -dz) * .8);`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        float foam = 0.0;
         if (fountainPos.y < 1.0) {
-          float glow = exp(-length(fountainPos.xz) * .85);
-          totalEmissiveRadiance += vec3(.27, .11, .035) * glow;
-        }`);
+          float glow = 0.0;
+          for (int i = 0; i < 8; i++) {
+            float a = float(i) * .78539816;
+            float r = length(fountainPos.xz - vec2(cos(a), sin(a)) * 1.8);
+            foam += exp(-pow(abs(r - .09) * 24.0, 2.0)) * .035;
+          }
+          for (int i = 0; i < 4; i++) {
+            float a = float(i) * 1.5707963 + .78539816;
+            vec2 delta = fountainPos.xz - vec2(cos(a), sin(a)) * .9;
+            glow += exp(-dot(delta, delta) * 8.0);
+          }
+          totalEmissiveRadiance += vec3(.20, .085, .025) * glow;
+        } else {
+          for (int i = 0; i < 4; i++) {
+            float a = float(i) * 1.5707963;
+            float r = length(fountainPos.xz - vec2(cos(a), sin(a)) * .58);
+            foam += exp(-pow(abs(r - .07) * 28.0, 2.0)) * .025;
+          }
+        }
+        totalEmissiveRadiance += vec3(.48, .64, .60) * min(foam, .09);`);
   };
   const batch = new Batch();
   batch.push(water, new THREE.CircleGeometry(2.25, 64), 0, .605, 0, -Math.PI / 2);
@@ -53,8 +71,8 @@ export function createFountain(x, z, lite) {
   for (let i = 0; i < jet; i++) { data[n++] = (i * 2.399963) % 6.283185; data[n++] = (i + .5) / jet; data[n++] = 1; }
   for (let i = 0; i < splash; i++) { data[n++] = (i % 8); data[n++] = (i + .5) / splash; data[n++] = 2; }
   const geometry = new THREE.BufferGeometry(); geometry.setAttribute('position', new THREE.BufferAttribute(data, 3));
-  const spray = new THREE.ShaderMaterial({ uniforms: { fountainTime: clock }, transparent: true, depthWrite: false, blending: THREE.NormalBlending,
-    vertexShader: `uniform float fountainTime; varying float opacity; varying float sparkle;
+  const spray = new THREE.ShaderMaterial({ uniforms: { fountainTime: clock, scale }, transparent: true, depthWrite: false, blending: THREE.NormalBlending,
+    vertexShader: `uniform float fountainTime; uniform float scale; varying float opacity; varying float sparkle;
       void main() {
         float type = position.z, a, t; vec3 p;
         if (type < .5) {
@@ -71,7 +89,10 @@ export function createFountain(x, z, lite) {
           opacity = (1.0-t)*.85; sparkle = 1.0;
         }
         vec4 mv = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mv;
-        gl_PointSize = clamp((type < .5 ? 5.0 : 4.5) * 95.0 / max(-mv.z, 1.0), 1.0, 12.0);
+        float diameter = type < .5 ? .03 : (type < 1.5 ? .025 : .04);
+        float sizeInPixels = diameter * scale / max(-mv.z, .01);
+        gl_PointSize = max(1.0, sizeInPixels);
+        opacity *= clamp(sizeInPixels / 3.0, .15, 1.0);
       }`,
     fragmentShader: `varying float opacity; varying float sparkle;
       void main() { float r = length(gl_PointCoord - .5); float a = (1.0 - smoothstep(.12, .5, r)) * opacity; if (a < .01) discard; gl_FragColor = vec4(mix(vec3(.64,.83,.85), vec3(1.0,.96,.82), sparkle * .4), a);
@@ -83,6 +104,7 @@ export function createFountain(x, z, lite) {
   const center = new THREE.Vector3(x, 1.9, z), sphere = new THREE.Sphere(center, 3.2), frustum = new THREE.Frustum(), matrix = new THREE.Matrix4();
   return {
     root, clock, points,
+    setScale(value) { scale.value = value; },
     step(camera, dt, enabled) {
       if (!enabled || camera.position.distanceToSquared(center) > 45 * 45) return false;
       matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); frustum.setFromProjectionMatrix(matrix);
