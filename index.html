@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Maker Street: a walkable street of projects</title>
+<meta name="description" content="A small 3D street you can walk on a phone or a computer. Every building is a project: walk up to a door to open it.">
+<meta name="theme-color" content="#17131c">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23173a33'/%3E%3Crect x='3.5' y='3.5' width='25' height='25' rx='3.5' fill='none' stroke='%23f1dcae' stroke-width='1.6'/%3E%3Cpath d='M9 22V11l7 7 7-7v11' fill='none' stroke='%23f6e7c4' stroke-width='2.6' stroke-linejoin='round' stroke-linecap='round'/%3E%3C/svg%3E">
+<!-- ld:start -->
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"ItemList","name":"Maker Street","description":"A small street where every building is a project. Walk up to a door to open it.","numberOfItems":6,"itemListElement":[{"@type":"ListItem","position":1,"name":"Sunrise Bakery","url":"https://example.com/sunrise-bakery","description":"Bread and pastry, baked every morning"},{"@type":"ListItem","position":2,"name":"Paper Lantern Books","url":"https://example.com/paper-lantern","description":"An independent bookshop with a reading club"},{"@type":"ListItem","position":3,"name":"North Light Gallery","url":"https://example.com/north-light","description":"Contemporary prints and small sculpture"},{"@type":"ListItem","position":4,"name":"Corner Cup","url":"https://example.com/corner-cup","description":"Coffee, cake and a table by the window"},{"@type":"ListItem","position":5,"name":"Oak and Iron","url":"https://example.com/oak-and-iron","description":"Furniture made to order"},{"@type":"ListItem","position":6,"name":"Field Studio","url":"https://example.com/field-studio","description":"Photography for people who make things"}]}</script>
+<!-- ld:end -->
+<!--
+  Walkable City, street edition. MIT licence. Made by The Bailey Perspective.
+
+  To change the street, edit projects.js (one row per building), then run:  node tools/sync-list.mjs
+  Nothing in this file needs editing. The list between the two "projects" comments below is written by that tool.
+
+  three.js is loaded from one file in vendor/. To load it from a CDN instead, replace the import map with:
+  {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js"}}
+-->
+<script>/* show the street layout at once where 3D can run; if the page script never starts (a typo in projects.js, a blocked file) drop back to the plain list */if("WebGL2RenderingContext" in window){var d=document.documentElement;d.className="town";addEventListener("load",function(){if(!window.__street)d.className=""})}</script>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+<link rel="modulepreload" href="./vendor/three.module.min.js">
+<link rel="modulepreload" href="./js/town.js">
+<link rel="preload" href="fonts/manrope.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/bebas.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/dmserif.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face{font-family:Manrope;src:url(fonts/manrope.woff2) format("woff2");font-weight:200 800;font-display:swap}
+@font-face{font-family:"Bebas Neue";src:url(fonts/bebas.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"DM Serif Display";src:url(fonts/dmserif.woff2) format("woff2");font-display:swap}
+:root{--ink:#17131c;--ink2:#221b29;--paper:#f6ecd8;--dim:rgba(246,236,216,.74);--faint:rgba(246,236,216,.16);--amber:#ffbe6a;--amber-ink:#2a1a06;--enamel:#173a33;--enamel-line:#f1dcae;--sans:Manrope,system-ui,-apple-system,"Segoe UI",sans-serif;--caps:"Bebas Neue","Arial Narrow",Impact,sans-serif;--serif:"DM Serif Display",Georgia,serif;--safe-b:env(safe-area-inset-bottom,0px);--safe-t:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;color-scheme:dark}
+body{margin:0;font-family:var(--sans);color:var(--paper);background:#17131c radial-gradient(120% 70% at 28% -10%,#8a5a4e 0%,#4a3147 38%,#17131c 78%) no-repeat;min-height:100vh;min-height:100dvh;line-height:1.5}
+a{color:inherit}
+button{font:inherit;color:inherit}
+[hidden]{display:none!important}
+:focus-visible{outline:2px solid var(--amber);outline-offset:3px;border-radius:6px}
+#scene{display:none}
+
+/* the street nameplate: the same enamel sign that hangs over the gate */
+.plate{display:inline-block;font-family:var(--caps);letter-spacing:.14em;text-transform:uppercase;color:#f6e7c4;background:var(--enamel);border:2px solid var(--enamel-line);outline:3px solid var(--enamel);box-shadow:inset 0 0 0 4px var(--enamel),inset 0 0 0 5px rgba(241,220,174,.7),0 10px 30px rgba(0,0,0,.35);border-radius:5px;line-height:1;margin:0;font-weight:400;text-decoration:none}
+h1.plate{font-size:clamp(2.6rem,9vw,5.2rem);padding:.22em .42em .14em .5em;max-width:100%;width:fit-content;align-self:flex-start;overflow-wrap:anywhere}
+
+.eyebrow{font-family:var(--caps);letter-spacing:.2em;font-size:.95rem;color:var(--amber);margin:0 0 .7rem}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:.5em;min-height:48px;padding:.7rem 1.35rem;border-radius:999px;border:1px solid var(--faint);background:rgba(246,236,216,.08);font-weight:700;font-size:1rem;cursor:pointer;text-decoration:none;transition:background .15s,transform .15s}
+.btn:hover{background:rgba(246,236,216,.16)}
+.btn:active{transform:translateY(1px)}
+.btn.go{background:var(--amber);color:var(--amber-ink);border-color:var(--amber)}
+.btn.go:hover{background:#ffcd8c}
+.btn[disabled]{opacity:.6;cursor:progress}
+.btn svg{width:1.05em;height:1.05em;flex:none}
+
+/* ---------- the opening: title, one line, the way in ---------- */
+#intro{padding:calc(var(--safe-t) + clamp(28px,7vh,72px)) clamp(20px,5vw,64px) 8px;max-width:1100px;margin:0 auto}
+#intro .lede{font-family:var(--serif);font-size:clamp(1.25rem,3.4vw,1.75rem);line-height:1.25;max-width:24ch;margin:1.1rem 0 1.4rem;text-wrap:balance}
+#intro .row{display:flex;flex-wrap:wrap;gap:10px}
+#intro .how{display:none;color:var(--dim);font-size:.86rem;margin:1.1rem 0 0;max-width:46ch}
+#intro kbd{font:inherit;font-weight:700;color:var(--paper);padding:1px 6px;border-radius:5px;border:1px solid var(--faint);background:rgba(246,236,216,.08)}
+#load{display:none;height:3px;width:min(260px,70%);border-radius:3px;background:var(--faint);margin-top:1.2rem;overflow:hidden}
+#load i{display:block;height:100%;width:0;background:var(--amber);transition:width .3s}
+#enter,#note{display:none}
+#note{color:var(--dim);font-size:.9rem;margin:1rem 0 0;max-width:46ch}
+
+/* ---------- the directory: every project as a plain link (this is the whole page without JavaScript or WebGL) ---------- */
+#directory{padding:clamp(18px,4vh,40px) clamp(20px,5vw,64px) calc(var(--safe-b) + 48px);max-width:1100px;margin:0 auto}
+#directory h2{font-family:var(--serif);font-weight:400;font-size:clamp(1.5rem,4vw,2rem);margin:0 0 .25rem}
+#directory .sub{color:var(--dim);margin:0 0 1.2rem;max-width:56ch;font-size:.95rem}
+#list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}
+#list li{display:grid;grid-template-columns:96px 1fr;gap:14px;align-items:center;padding:12px;border-radius:14px;background:rgba(246,236,216,.06);border:1px solid var(--faint);position:relative;min-width:0}
+#list li::before{content:"";position:absolute;left:0;top:14px;bottom:14px;width:3px;border-radius:3px;background:var(--tint,var(--amber))}
+#list img,#list .ph{width:96px;height:72px;border-radius:8px;object-fit:cover;display:block;background:var(--tint,#444)}
+#list .ph{display:grid;place-items:center;font-family:var(--serif);font-size:1.7rem;color:#fff8ea}
+#list .t{min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:2px}
+#list .plink{font-family:var(--serif);font-size:1.22rem;line-height:1.15;text-decoration:none;overflow-wrap:anywhere;padding:11px 0;display:inline-block}
+html:not(.town) #list .plink::before{content:"";position:absolute;inset:0;border-radius:14px}
+#list .plink::after{content:"\00a0\2197";font-family:var(--sans);font-size:.8em;color:var(--amber)}
+#list .plink:hover{text-decoration:underline;text-decoration-color:var(--amber);text-underline-offset:4px}
+#list .tag{color:var(--dim);font-size:.86rem;line-height:1.35}
+#list .walk{margin-top:8px;min-height:36px;padding:.3rem .9rem;border-radius:999px;border:1px solid rgba(255,190,106,.6);background:none;color:var(--amber);font-weight:700;font-size:.84rem;cursor:pointer;position:relative}
+#list .walk::after{content:"";position:absolute;inset:-6px 0}
+#list .walk:hover{background:rgba(255,190,106,.14)}
+.credit{color:var(--dim);font-size:.84rem;margin:28px 0 0}
+.credit a{color:var(--paper);text-underline-offset:3px}
+#dir-close{display:none}
+
+/* =====================================================================================================
+   With JavaScript and WebGL the page becomes the street: the canvas fills the screen, the opening sits
+   over it, the directory turns into a drawer.
+   ===================================================================================================== */
+html.town,html.town body{height:100%;overflow:hidden;overscroll-behavior:none}
+html.town body{background:#3a2a38;position:fixed;inset:0}
+html.town #scene{display:block;position:fixed;inset:0;width:100%;height:100%;touch-action:none;outline:none;cursor:grab;opacity:0;transition:opacity 1.2s ease}
+html.town.live #scene{opacity:1}
+html.town #scene.grabbing{cursor:grabbing}
+
+html.town #intro{position:fixed;inset:0;z-index:20;max-width:none;margin:0;display:flex;flex-direction:column;justify-content:flex-end;padding:24px clamp(20px,5vw,64px) calc(var(--safe-b) + clamp(24px,6vh,60px));background:linear-gradient(180deg,rgba(23,19,28,0) 0%,rgba(23,19,28,.12) 38%,rgba(23,19,28,.86) 100%);transition:opacity .5s ease}
+html.town:not(.live) #intro{background:linear-gradient(180deg,rgba(23,19,28,0) 0%,rgba(23,19,28,.5) 100%)}
+html.town #intro.out{opacity:0;pointer-events:none}
+html.town #enter{display:inline-flex}
+html.town #intro .how,html.town #load{display:block}
+html.town #intro.ready #load{visibility:hidden}
+
+.hud{display:none}
+html.town .hud{display:flex;position:fixed;z-index:15;left:0;right:0;top:0;padding:calc(var(--safe-t) + 12px) 14px 0;justify-content:space-between;align-items:flex-start;gap:10px;pointer-events:none}
+.hud>*{pointer-events:auto}
+.hud .plate{font-size:1.25rem;padding:.38em .6em .28em .7em;cursor:pointer;max-width:58vw;position:relative;outline-width:2px;box-shadow:inset 0 0 0 3px var(--enamel),inset 0 0 0 4px rgba(241,220,174,.7),0 6px 18px rgba(0,0,0,.35)}
+#hud-title{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hud .plate::after{content:"";position:absolute;inset:-8px -5px}
+.chip{display:inline-flex;align-items:center;gap:.5em;min-height:44px;padding:.4rem 1rem;border-radius:999px;border:1px solid var(--faint);background:rgba(23,19,28,.72);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);font-weight:700;font-size:.92rem;cursor:pointer}
+.chip:hover{background:rgba(23,19,28,.9)}
+.chip b{font-family:var(--caps);font-weight:400;font-size:1.05rem;letter-spacing:.06em;color:var(--amber-ink);background:var(--amber);border-radius:999px;min-width:1.6em;height:1.6em;display:grid;place-items:center;padding:.1em .3em 0}
+
+html.town #directory{position:fixed;z-index:30;top:0;right:0;bottom:0;width:min(440px,100%);max-width:none;margin:0;padding:calc(var(--safe-t) + 22px) 22px calc(var(--safe-b) + 28px);overflow:auto;-webkit-overflow-scrolling:touch;background:rgba(23,19,28,.95);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-left:1px solid var(--faint);box-shadow:-30px 0 80px rgba(0,0,0,.4);transform:translateX(102%);visibility:hidden;transition:transform .32s cubic-bezier(.2,.7,.2,1),visibility 0s .32s}
+html.town #directory.open{transform:none;visibility:visible;transition:transform .32s cubic-bezier(.2,.7,.2,1)}
+html.town #directory h2{padding-right:56px}
+html.town #list{grid-template-columns:1fr}
+html.town #dir-close{display:grid;place-items:center;position:sticky;float:right;top:0;margin:-6px -6px 0 0;width:44px;height:44px;border-radius:50%;border:1px solid var(--faint);background:var(--ink2);cursor:pointer;z-index:2}
+#shade{display:none}
+html.town #shade{display:block;position:fixed;inset:0;z-index:25;background:rgba(10,8,14,.45);opacity:0;pointer-events:none;transition:opacity .3s}
+html.town #shade.on{opacity:1;pointer-events:auto}
+
+/* the card at a door: a paper tag with the project's name and the way in */
+#card{position:fixed;z-index:16;left:50%;bottom:calc(var(--safe-b) + 22px);transform:translateX(-50%);width:min(92vw,430px);display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:center;padding:12px 14px 12px 12px;border-radius:16px;background:var(--paper);color:#1d1820;box-shadow:0 18px 50px rgba(0,0,0,.45);border-top:4px solid var(--tint,var(--amber));animation:rise .28s cubic-bezier(.2,.7,.2,1)}
+@keyframes rise{from{opacity:0;transform:translate(-50%,14px)}to{opacity:1;transform:translate(-50%,0)}}
+#card img,#card .ph{width:84px;height:63px;border-radius:9px;object-fit:cover;background:var(--tint,#888);display:grid;place-items:center;font-family:var(--serif);font-size:1.5rem;color:#fff8ea}
+#card .name{font-family:var(--serif);font-size:1.3rem;line-height:1.12;margin:0;overflow-wrap:anywhere}
+#card .tag{font-size:.84rem;color:#4b4350;margin:2px 0 0;line-height:1.3}
+#card .btn{grid-column:1/-1;background:#1d1820;color:var(--paper);border-color:#1d1820;min-height:46px;padding:.55rem 1.1rem}
+#card .btn:hover{background:#34293a}
+#card .btn kbd{font:inherit;font-size:.74rem;font-weight:700;opacity:.7;border:1px solid rgba(246,236,216,.4);border-radius:5px;padding:0 5px;margin-left:.3em}
+#card>div{min-width:0}
+html.touch #card .btn kbd{display:none}
+html.touch #card .name{font-size:1.15rem}
+@media (max-width:360px){html.touch #card{width:calc(100vw - 156px);right:8px;padding:10px}html.touch #stick{left:calc(env(safe-area-inset-left,0px) + 12px)}}
+html.touch #card{left:auto;right:12px;transform:none;width:min(calc(100vw - 172px),340px);grid-template-columns:1fr;gap:8px;animation-name:rise-t}
+html.touch #card img,html.touch #card .ph{display:none}
+@keyframes rise-t{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+
+#stick{position:fixed;z-index:16;left:calc(env(safe-area-inset-left,0px) + 20px);bottom:calc(var(--safe-b) + 24px);width:124px;height:124px;border-radius:50%;background:rgba(23,19,28,.38);border:1px solid rgba(246,236,216,.5);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);touch-action:none}
+#stick i{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff3d6,var(--amber) 55%,#c9862f);box-shadow:0 6px 16px rgba(0,0,0,.35);pointer-events:none}
+#hint{position:fixed;z-index:14;left:50%;top:calc(var(--safe-t) + 74px);transform:translateX(-50%);padding:8px 16px;border-radius:999px;background:rgba(23,19,28,.72);border:1px solid var(--faint);font-size:.84rem;color:var(--paper);white-space:nowrap;max-width:94vw;overflow:hidden;text-overflow:ellipsis;transition:opacity 1s;pointer-events:none}
+#hint.gone,#hint:empty{opacity:0}
+#hint:empty{padding:0;border:0}
+.by{display:none}
+html.town .by{display:block;position:fixed;z-index:14;right:12px;bottom:calc(var(--safe-b) + 10px);font-size:.74rem;color:var(--paper);background:rgba(23,19,28,.74);border-radius:999px;padding:7px 12px;text-underline-offset:3px}
+html.town #intro:not(.out) ~ .by{visibility:hidden}
+html.touch .by{bottom:auto;right:auto;left:12px;top:calc(var(--safe-t) + 62px);padding:14px 12px;background:none;text-shadow:0 1px 3px #17131c,0 0 12px #17131c,0 0 12px #17131c}
+html.touch .by::before{content:"";position:absolute;inset:8px 0;border-radius:999px;background:rgba(23,19,28,.74);z-index:-1}
+html.touch #hint{top:calc(var(--safe-t) + 116px);white-space:normal;text-align:center;width:max-content}
+html.touch #card .btn{padding:.55rem .7rem;white-space:nowrap;font-size:.95rem}
+html.town .eyebrow{text-shadow:0 1px 10px rgba(23,19,28,.95),0 0 3px rgba(23,19,28,.8)}
+html.town #intro .lede,html.town #intro .how{text-shadow:0 1px 8px rgba(23,19,28,.8)}
+@media (max-width:520px){.hud .plate{font-size:1.05rem}.chip{font-size:.86rem;padding:.4rem .8rem}}
+@media (orientation:landscape) and (max-height:480px){html.town #intro{justify-content:center;padding-top:12px;padding-bottom:12px;background:linear-gradient(90deg,rgba(23,19,28,.92) 0%,rgba(23,19,28,.66) 48%,rgba(23,19,28,0) 80%)}html.town h1.plate{font-size:clamp(1.8rem,11vh,2.6rem)}html.town .eyebrow{margin-bottom:.4rem}html.town #intro .lede{font-size:1.1rem;max-width:32ch;margin:.6rem 0 .8rem}html.town #intro .how{margin-top:.6rem}html.town #load{margin-top:.6rem}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="scene" tabindex="-1" role="application" aria-label="The street. W A S D or the arrow keys walk, Enter opens the door you are at, M opens the list of projects."></canvas>
+
+<div class="hud" id="hud" hidden>
+  <button class="plate" id="home" type="button" title="Back to the gate"><span id="hud-title">Maker Street</span></button>
+  <button class="chip" id="dir-open" type="button" aria-haspopup="dialog" aria-controls="directory">Projects <b id="count">6</b></button>
+</div>
+
+<section id="intro">
+  <p class="eyebrow">A walkable street</p>
+  <h1 class="plate" id="title">Maker Street</h1>
+  <p class="lede" id="lede">A small street where every building is a project. Walk up to a door to open it.</p>
+  <div class="row">
+    <button class="btn go" id="enter" type="button" disabled>Opening the street…</button>
+    <a class="btn" id="browse" href="#directory">See the list</a>
+  </div>
+  <p class="how" id="how-desk"><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> or the arrow keys to walk · drag to look · click a building to walk to its door</p>
+  <p class="how" id="how-touch" hidden>Joystick to walk · drag to look · tap a building to walk to its door</p>
+  <div id="load" role="progressbar" aria-label="Loading the street" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+  <p id="note" hidden></p>
+</section>
+
+<main id="directory" aria-labelledby="dir-h">
+  <button id="dir-close" type="button" aria-label="Close the list"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" fill="none"/></svg></button>
+  <h2 id="dir-h">On this street</h2>
+  <p class="sub" id="dir-sub">Every building is a project. Each name below opens that project directly.</p>
+  <ol id="list">
+      <!-- projects:start -->
+      <li id="p-sunrise-bakery" data-slug="sunrise-bakery" style="--tint:#c9573b"><img src="images/bakery.webp" alt="" width="120" height="90" loading="lazy" decoding="async"><div class="t"><a class="plink" href="https://example.com/sunrise-bakery" target="_blank" rel="noopener">Sunrise Bakery</a><span class="tag">Bread and pastry, baked every morning</span></div></li>
+      <li id="p-paper-lantern-books" data-slug="paper-lantern-books" style="--tint:#2f7d6b"><img src="images/bookshop.webp" alt="" width="120" height="90" loading="lazy" decoding="async"><div class="t"><a class="plink" href="https://example.com/paper-lantern" target="_blank" rel="noopener">Paper Lantern Books</a><span class="tag">An independent bookshop with a reading club</span></div></li>
+      <li id="p-north-light-gallery" data-slug="north-light-gallery" style="--tint:#4f5fc4"><img src="images/gallery.webp" alt="" width="120" height="90" loading="lazy" decoding="async"><div class="t"><a class="plink" href="https://example.com/north-light" target="_blank" rel="noopener">North Light Gallery</a><span class="tag">Contemporary prints and small sculpture</span></div></li>
+      <li id="p-corner-cup" data-slug="corner-cup" style="--tint:#d8a531"><img src="images/cafe.webp" alt="" width="120" height="90" loading="lazy" decoding="async"><div class="t"><a class="plink" href="https://example.com/corner-cup" target="_blank" rel="noopener">Corner Cup</a><span class="tag">Coffee, cake and a table by the window</span></div></li>
+      <li id="p-oak-and-iron" data-slug="oak-and-iron" style="--tint:#8a5a3c"><img src="images/workshop.webp" alt="" width="120" height="90" loading="lazy" decoding="async"><div class="t"><a class="plink" href="https://example.com/oak-and-iron" target="_blank" rel="noopener">Oak and Iron</a><span class="tag">Furniture made to order</span></div></li>
+      <li id="p-field-studio" data-slug="field-studio" style="--tint:#b0457a"><img src="images/studio.webp" alt="" width="120" height="90" loading="lazy" decoding="async"><div class="t"><a class="plink" href="https://example.com/field-studio" target="_blank" rel="noopener">Field Studio</a><span class="tag">Photography for people who make things</span></div></li>
+      <!-- projects:end -->
+  </ol>
+  <p class="credit">Walkable City, street edition. Made by <a href="https://thebaileyperspective.com/" target="_blank" rel="noopener">The Bailey Perspective</a>.</p>
+</main>
+<div id="shade"></div>
+
+<aside id="card" hidden aria-live="polite" aria-label="At the door"></aside>
+<div id="stick" hidden aria-hidden="true"><i></i></div>
+<div id="hint" role="status"></div>
+<a class="by" href="https://thebaileyperspective.com/" target="_blank" rel="noopener">Made by The Bailey Perspective</a>
+
+<script type="module" src="./js/page.js"></script>
+</body>
+</html>

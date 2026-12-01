@@ -1,0 +1,17 @@
+{
+  "name": "walkable-city-street",
+  "version": "1.0.0",
+  "description": "A small 3D street you can walk on a phone or a computer. Every building is one of your projects. three.js, static files, no build step.",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "homepage": "https://thebaileyperspective.com/",
+  "scripts": {
+    "dev": "node tools/serve.mjs",
+    "start": "node tools/serve.mjs",
+    "sync": "node tools/sync-list.mjs",
+    "build": "node tools/build.mjs",
+    "preview": "node tools/serve.mjs dist"
+  },
+  "engines": { "node": ">=18" }
+}
