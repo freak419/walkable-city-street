@@ -7,4 +7,5 @@ vendor/*
 !vendor/loaders/
 !vendor/utils/
 !vendor/THREE-LICENSE.txt
-vendor/
+blender/work/
+__pycache__/

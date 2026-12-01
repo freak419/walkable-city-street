@@ -34,10 +34,10 @@ export const STREET = {
 
 export const PROJECTS = [
   // Optional example for any row: model: 'models/sunrise-bakery.glb',
-  { name: 'Sunrise Bakery',       link: 'https://example.com/sunrise-bakery',  image: 'images/bakery.webp',   tagline: 'Bread and pastry, baked every morning',     color: '#c9573b' },
-  { name: 'Paper Lantern Books',  link: 'https://example.com/paper-lantern',   image: 'images/bookshop.webp', tagline: 'An independent bookshop with a reading club', color: '#2f7d6b' },
-  { name: 'North Light Gallery',  link: 'https://example.com/north-light',     image: 'images/gallery.webp',  tagline: 'Contemporary prints and small sculpture',    color: '#4f5fc4' },
-  { name: 'Corner Cup',           link: 'https://example.com/corner-cup',      image: 'images/cafe.webp',     tagline: 'Coffee, cake and a table by the window',     color: '#d8a531' },
-  { name: 'Oak and Iron',         link: 'https://example.com/oak-and-iron',    image: 'images/workshop.webp', tagline: 'Furniture made to order',                    color: '#8a5a3c' },
-  { name: 'Field Studio',         link: 'https://example.com/field-studio',    image: 'images/studio.webp',   tagline: 'Photography for people who make things',     color: '#b0457a' },
+  { name: 'Sunrise Bakery',       link: 'https://example.com/sunrise-bakery',  image: 'images/bakery.webp',   tagline: 'Bread and pastry, baked every morning',     color: '#c9573b', model: 'models/sunrise-bakery.glb' },
+  { name: 'Paper Lantern Books',  link: 'https://example.com/paper-lantern',   image: 'images/bookshop.webp', tagline: 'An independent bookshop with a reading club', color: '#2f7d6b', model: 'models/paper-lantern-books.glb' },
+  { name: 'North Light Gallery',  link: 'https://example.com/north-light',     image: 'images/gallery.webp',  tagline: 'Contemporary prints and small sculpture',    color: '#4f5fc4', model: 'models/north-light-gallery.glb' },
+  { name: 'Corner Cup',           link: 'https://example.com/corner-cup',      image: 'images/cafe.webp',     tagline: 'Coffee, cake and a table by the window',     color: '#d8a531', model: 'models/corner-cup.glb' },
+  { name: 'Oak and Iron',         link: 'https://example.com/oak-and-iron',    image: 'images/workshop.webp', tagline: 'Furniture made to order',                    color: '#8a5a3c', model: 'models/oak-and-iron.glb' },
+  { name: 'Field Studio',         link: 'https://example.com/field-studio',    image: 'images/studio.webp',   tagline: 'Photography for people who make things',     color: '#b0457a', model: 'models/field-studio.glb' },
 ];
