@@ -9,6 +9,15 @@ const $ = q => document.querySelector(q), Q = new URLSearchParams(location.searc
 const V = new URL(import.meta.url).searchParams.get('v') || '';
 const ARROW = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M8 16L17 7M9.5 7H17v7.5"/></svg>';
 
+/* ---------- remixing help ---------- */
+const help = $('#remix-help');
+for (const button of document.querySelectorAll('.help-open')) {
+  button.hidden = false;
+  button.addEventListener('click', () => help.showModal());
+}
+$('#help-close').addEventListener('click', () => help.close());
+help.addEventListener('keydown', e => e.stopPropagation()); // keep street shortcuts out of the dialog
+
 /* ---------- the list ---------- */
 let rows = PROJECTS;
 if (Q.has('rows')) { const n = Math.max(0, Math.min(12, parseInt(Q.get('rows'), 10) || 0)); rows = Array.from({ length: n }, (_, i) => PROJECTS[i % Math.max(1, PROJECTS.length)]).filter(Boolean); }   // ?rows=9 previews the street with nine rows by repeating the list
