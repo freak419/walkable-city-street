@@ -42,6 +42,21 @@ export async function createTown(o) {
   const tl = new THREE.TextureLoader(manager), aniso = Math.min(lite ? 4 : 8, renderer.capabilities.getMaxAnisotropy());
   const tex = (name, srgb = true) => { const t = tl.load(`${base}tex/${name}.webp${V}`); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = aniso; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
   const T = { brick: tex('brick'), stonewall: tex('stonewall'), rooftile: tex('rooftile'), planks: tex('planks'), grass: tex('grass'), cobble: tex('cobble'), brickN: lite ? null : tex('brick_nor', false), cobbleN: lite ? null : tex('cobble_nor', false) };
+  // The rows are already known, so downloads can overlap font and texture loading.
+  const modelAPI = !lite && o.projects.some(p => p.model) ? import('./models.js') : null;
+  const modelDownloads = new Map();
+  if (modelAPI) for (const p of o.projects) if (p.model) {
+    const task = { state: 'loading', model: null, readyAt: 0 };
+    modelDownloads.set(p, task);
+    modelAPI.then(api => {
+      const url = new URL(p.model, new URL(base, document.baseURI));
+      if (V && url.origin === location.origin) url.searchParams.set('v', o.version);
+      return api.loadModel(p, url.href).then(model => {
+        if (disposed) { api.disposeModel(model); task.state = 'disposed'; return; }
+        task.model = model; task.readyAt = performance.now(); task.state = 'downloaded';
+      });
+    }).catch(error => { task.state = 'failed'; if (!disposed) console.warn(`Walkable City: could not load model for ${p.name}; using the generated building.`, error); });
+  }
   await Promise.all([fontsReady, loaded]);
   // A seamless equirectangular dusk gradient supplies both the sky and filtered reflections.
   const skyCanvas = document.createElement('canvas'); skyCanvas.width = 2048; skyCanvas.height = 1024;
@@ -308,39 +323,73 @@ export async function createTown(o) {
   }
   on(document, 'visibilitychange', () => { force = 3; if (!document.hidden && !raf && !window.__hold) { last = performance.now(); raf = requestAnimationFrame(frame); } });
   await Promise.race([Promise.all(sites.map(s => s.picture.userData.ready)), new Promise(r => setTimeout(r, 6000))]);
-  renderer.compile(scene, camera); progress(1); raf = requestAnimationFrame(frame);
-  // Wait for the first generated street frame; optional models never delay the town.
-  // Phones and other light devices keep the generated buildings: six models are about 12 MB to fetch and a lot of
-  // picture memory. Add ?full to the address to load them anyway.
+  renderer.compile(scene, camera);
+  // Phones and other lite devices keep the generated buildings; ?full still opts in.
   const customSites = lite ? [] : sites.filter(s => s.project.model);
-  if (customSites.length) requestAnimationFrame(async () => {
-    if (disposed) return;
-    const warn = (s, error) => { if (!disposed) console.warn(`Walkable City: could not load model for ${s.project.name}; using the generated building.`, error); };
-    let api; try { api = await import('./models.js'); } catch (error) { for (const s of customSites) warn(s, error); return; }
-    updateModelDoor = api.setModelDoorAngle;
-    const nextFrame = () => new Promise(r => requestAnimationFrame(r));
-    // Nearest building first and one at a time. Each model's pictures are handed to the graphics card one per frame
-    // and its shaders are built before the swap, so the walk does not hitch when a building changes.
-    customSites.sort((a, b) => a.doorW.distanceToSquared(player.pos) - b.doorW.distanceToSquared(player.pos));
-    for (const s of customSites) {
-      let model;
-      try {
-        const url = new URL(s.project.model, new URL(base, document.baseURI));
-        if (V && url.origin === location.origin) url.searchParams.set('v', o.version);
-        model = await api.loadModel(s, url.href); if (disposed) { api.disposeModel(model); return; }
-        const pictures = new Set(); model.traverse(x => { for (const m of x.material ? [].concat(x.material) : []) for (const v of Object.values(m)) if (v && v.isTexture) pictures.add(v); });
-        for (const t of pictures) { renderer.initTexture(t); await nextFrame(); if (disposed) { api.disposeModel(model); return; } }
-        if (renderer.compileAsync) await renderer.compileAsync(model, camera, scene);
-        if (disposed) { api.disposeModel(model); return; }
-        api.attachModel(s, model);
-        for (let i = s.haloStart; i < s.haloStart + s.haloCount; i++) hs[i] = 0;
-        hg.attributes.size.needsUpdate = true; sun.shadow.needsUpdate = true; force = Math.max(force, 3);
-      } catch (error) {
-        if (model) { if (model.parent && model.parent.parent === s.group) s.group.remove(model.parent); api.disposeModel(model); }
-        warn(s, error);
-      }
-    }
+  const gate = new THREE.Vector3(st.spawn.x, 0, st.spawn.z);
+  customSites.sort((a, b) => a.doorW.distanceToSquared(gate) - b.doorW.distanceToSquared(gate));
+  const first = customSites.slice(0, 2), deadline = performance.now() + 2500;
+  let opening = true;
+  const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
+  // A timer fallback ensures startup and uploads cannot depend on the render loop or a hidden tab's RAF.
+  const nextFrame = () => new Promise(resolve => {
+    let done = false, id; const finish = () => { if (done) return; done = true; clearTimeout(id); resolve(); };
+    id = setTimeout(finish, 80); requestAnimationFrame(finish);
   });
+  if (customSites.length) (async () => {
+    let api; try { api = await modelAPI; } catch { return; }
+    updateModelDoor = api.setModelDoorAngle;
+    const frustum = new THREE.Frustum(), projection = new THREE.Matrix4(), bounds = new THREE.Box3();
+    const terminal = task => ['attached', 'failed', 'disposed'].includes(task.state);
+    while (!disposed) {
+      // Ready models never wait behind a slow or failed download. Upload and compile only one at a time.
+      const pending = customSites.filter(s => modelDownloads.get(s.project).state === 'downloaded' && (!opening || first.includes(s)));
+      pending.sort((a, b) => {
+        const aFirst = opening && first.includes(a), bFirst = opening && first.includes(b);
+        return Number(bFirst) - Number(aFirst) || a.doorW.distanceToSquared(player.pos) - b.doorW.distanceToSquared(player.pos);
+      });
+      const s = pending[0];
+      if (s) {
+        const task = modelDownloads.get(s.project), model = task.model; task.state = 'preparing';
+        try {
+          const pictures = new Set(); model.traverse(x => { for (const m of x.material ? [].concat(x.material) : []) for (const v of Object.values(m)) if (v && v.isTexture) pictures.add(v); });
+          for (const t of pictures) { if (disposed) break; renderer.initTexture(t); await nextFrame(); }
+          if (!disposed && renderer.compileAsync) await renderer.compileAsync(model, camera, scene);
+          if (disposed) { api.disposeModel(model); task.model = null; task.state = 'disposed'; break; }
+          task.state = 'prepared';
+        } catch (error) {
+          api.disposeModel(model); task.model = null; task.state = 'failed';
+          if (!disposed) console.warn(`Walkable City: could not load model for ${s.project.name}; using the generated building.`, error);
+        }
+      }
+      camera.updateMatrixWorld(); projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); frustum.setFromProjectionMatrix(projection);
+      for (const site of customSites) {
+        const task = modelDownloads.get(site.project); if (task.state !== 'prepared' || (opening && !first.includes(site))) continue;
+        bounds.setFromObject(site.hit);
+        const safe = camera.position.distanceToSquared(site.doorW) > 35 * 35 || !frustum.intersectsBox(bounds);
+        if (!(opening && first.includes(site)) && !safe && performance.now() - task.readyAt < 8000) continue;
+        try {
+          api.attachModel(site, task.model); task.model = null; task.state = 'attached';
+          for (let i = site.haloStart; i < site.haloStart + site.haloCount; i++) hs[i] = 0;
+          hg.attributes.size.needsUpdate = true; sun.shadow.needsUpdate = true; force = Math.max(force, 3);
+        } catch (error) {
+          if (task.model.parent && task.model.parent.parent === site.group) site.group.remove(task.model.parent);
+          api.disposeModel(task.model); task.model = null; task.state = 'failed';
+          if (!disposed) console.warn(`Walkable City: could not load model for ${site.project.name}; using the generated building.`, error);
+        }
+      }
+      if (customSites.every(site => terminal(modelDownloads.get(site.project)))) break;
+      await delay(s ? 0 : 50);
+    }
+    if (disposed) for (const task of modelDownloads.values()) if (task.model) { api.disposeModel(task.model); task.model = null; task.state = 'disposed'; }
+  })();
+  while (opening && first.length && performance.now() < deadline) {
+    const done = first.filter(site => ['attached', 'failed', 'disposed'].includes(modelDownloads.get(site.project).state)).length;
+    progress(.92 + .07 * Math.max(done / first.length, Math.min(1, (2500 - Math.max(0, deadline - performance.now())) / 2500) * .8));
+    if (done === first.length) break;
+    await delay(Math.min(50, Math.max(0, deadline - performance.now())));
+  }
+  opening = false; progress(1); raf = requestAnimationFrame(frame);
 
   return {
     sites, street: st, player, camera, renderer, scene, lite,
