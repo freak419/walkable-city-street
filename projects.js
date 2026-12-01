@@ -28,8 +28,8 @@
 export const STREET = {
   title: 'Maker Street',                                      // on the gate, the page title and the browser tab
   intro: 'A small street where every building is a project. Walk up to a door to open it.',
-  by: '',                                                     // optional: your name or studio, shown beside the title
-  byLink: '',                                                 // optional: your own site
+  by: 'The Bailey Perspective',                               // optional: your name or studio, shown beside the title
+  byLink: 'https://thebaileyperspective.com/',                // optional: your own site
 };
 
 export const PROJECTS = [
