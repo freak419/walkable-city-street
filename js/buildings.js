@@ -3,7 +3,7 @@
    from the project's name and painted in the project's colour. The name goes on the sign, the image on the front.
    Local space: x runs along the facade, y is up, the facade is the plane z = 0 and faces +z (the street). Metres. */
 import * as THREE from 'three';
-import { Batch, rng, hashStr, shade, luma, rgba, canvas, canvasTex, fontCSS, spaced, spacedWidth, roomTex, paneTex, stripeTex, projectPicture, posterCanvas, pool, flowers, leafBall } from './kit.js';
+import { Batch, rng, hashStr, shade, luma, rgba, canvas, canvasTex, fontCSS, spaced, spacedWidth, roomTex, paneTex, stripeTex, projectPicture, posterCanvas, pool, contact, flowers, leafBall } from './kit.js';
 import { initials } from './list.js';
 
 export const STYLES = ['terrace', 'gable', 'gallery', 'marquee'];
@@ -16,7 +16,7 @@ const CREAM = '#f3ead6', INK = '#1f1b17';
 
 /* ---------- shared, cached per town ---------- */
 export function makeShared(M, lite) {
-  const S = { M, lite, halos: [], blocks: [], picW: lite ? 768 : 1024 };
+  const S = { M, lite, halos: [], blocks: [], picW: lite ? 1536 : 2048 };
   const litPanes = [0, 1, 2, 3].map(i => M.lit(paneTex(31 + i * 7, true, ['#ffc878', '#ffd9a0', '#ffb86a', '#ffe2b8'][i]), 1.15)), darkPane = M.sign(paneTex(5, false));
   darkPane.roughness = .15; darkPane.envMapIntensity = 1.4;
   S.pane = (r, lit) => (lit ? litPanes[(r() * 4) | 0] : darkPane);
@@ -56,18 +56,19 @@ function shopRoom(S, B, r, w, h, d, wallMat, { tile = 0 } = {}) {
 function sash(S, B, r, cx, y, w, h, { trim, lintel = null, sill = true, lit = .62, bars = 2, depth = .2, shutters = null, planter = null, rail = true } = {}) {
   const M = S.M, f = .07, z = -depth;
   B.panel(S.pane(r, r() < lit), w, h, cx, y, z);
-  B.box(trim, w, f, .08, cx, y, z + .04); B.box(trim, w, f, .08, cx, y + h - f, z + .04);
-  B.box(trim, f, h, .08, cx - w / 2 + f / 2, y, z + .04); B.box(trim, f, h, .08, cx + w / 2 - f / 2, y, z + .04);
+  B.box(trim, w, f, .08, cx, y, z + .04, { bevel: true }); B.box(trim, w, f, .08, cx, y + h - f, z + .04, { bevel: true });
+  B.box(trim, f, h, .08, cx - w / 2 + f / 2, y, z + .04, { bevel: true }); B.box(trim, f, h, .08, cx + w / 2 - f / 2, y, z + .04, { bevel: true });
   if (rail) B.box(trim, w, .05, .1, cx, y + h * .5 - .025, z + .05);
   for (let i = 1; i < bars; i++) B.box(trim, .035, h, .06, cx - w / 2 + w * i / bars, y, z + .04);
-  if (sill) B.box(M.sill, w + .26, .09, .32, cx, y - .09, -.05);
+  if (sill) { B.box(M.sill, w + .26, .09, .32, cx, y - .09, -.05, { bevel: true }); B.box(trim, w + .12, .025, .09, cx, y - .12, .06, { bevel: true }); }
   if (lintel) B.box(lintel, w + .3, .24, .05, cx, y + h, .005);
   if (shutters) for (const sx of [-1, 1]) { const x = cx + sx * (w / 2 + .25); B.box(shutters, .44, h + .06, .05, x, y - .03, .025); for (let i = 0; i < 6; i++) B.box(M.paint('#000000', 1), .32, .02, .01, x, y + .12 + i * (h - .2) / 6, .055); }
   if (planter) { B.box(planter, w + .1, .2, .26, cx, y - .3, .15); flowers(B, M, cx, y - .1, .15, w, .2, r); }
 }
 function door(S, B, r, x, { w = 1.3, h = 2.9, leaf, trim, side = 1, double = false }) {
   const M = S.M, z = -T + .08, lh = Math.min(2.25, h - .5);
-  B.box(M.sill, w + .34, .07, .62, x, 0, .06);                                    // the step
+  B.box(M.sill, w + .34, .07, .62, x, 0, .06, { bevel: true });
+  for (const k of [-1, 1]) B.box(trim, .08, lh + .12, .13, x + k * (w / 2 + .02), .03, z + .04, { bevel: true });
   const leaves = double ? [[x - w / 4, w / 2 - .03, 1], [x + w / 4, w / 2 - .03, -1]] : [[x, w - .1, side]];
   for (const [lx, lw, hs] of leaves) {
     const pivot = new THREE.Group(), b = new Batch();
@@ -77,7 +78,8 @@ function door(S, B, r, x, { w = 1.3, h = 2.9, leaf, trim, side = 1, double = fal
     b.box(M.paint(shade('#' + leaf.color.getHexString(), -.05), .5), lw - .3, .5, .02, cx, .24, .035);
     b.panel(S.pane(r, true), lw - .3, lh - 1.12, cx, .95, .034);
     b.box(leaf, .04, lh - 1.12, .03, cx, .95, .04);
-    b.box(M.brass(), .04, .3, .06, cx + hs * (lw / 2 - .13), 1.02, .06);
+    b.box(M.brass(), .04, .3, .06, cx + hs * (lw / 2 - .13), 1.02, .06, { bevel: true });
+    b.sph(M.brass(), .045, cx + hs * (lw / 2 - .13), 1.18, .1, { seg: 12, rings: 8 });
     b.build(pivot); S.doorGroup.add(pivot); S.doors.push({ pivot, direction: hs });
   }
   B.box(trim, w, .09, .12, x, lh + .07, z);                                       // transom bar and the fanlight over it
@@ -103,7 +105,7 @@ function awning(S, B, x, y, w, color, { out = 1.25, drop = .62 } = {}) {
 
 /* ---------- signs ---------- */
 function nameSign(p, wM, hM, { bg = null, fg = CREAM, kind = 'serif', caps = false, border = true, gap = 0, pad = .08 } = {}) {
-  const W = 1024, H = Math.max(72, Math.round(W * hM / wM)), text = caps ? p.name.toUpperCase() : p.name;
+  const W = 2048, H = Math.max(144, Math.round(W * hM / wM)), text = caps ? p.name.toUpperCase() : p.name;
   return canvasTex(canvas(W, H, x => {
     if (bg) { x.fillStyle = bg; x.fillRect(0, 0, W, H); }
     if (border) { x.strokeStyle = rgba(fg, .7); x.lineWidth = Math.max(2, H * .028); x.strokeRect(H * .13, H * .13, W - H * .26, H - H * .26); }
@@ -117,7 +119,7 @@ function nameSign(p, wM, hM, { bg = null, fg = CREAM, kind = 'serif', caps = fal
 /* round hanging sign with the project's initials, on an iron bracket, seen from both ways along the street */
 function hangingSign(S, B, p, x, y, color, side = 1) {
   const M = S.M, fg = luma(color) > .35 ? INK : CREAM;
-  const tex = canvasTex(canvas(256, 256, c => { c.fillStyle = color; c.beginPath(); c.arc(128, 128, 126, 0, 7); c.fill(); c.strokeStyle = rgba(fg, .8); c.lineWidth = 6; c.beginPath(); c.arc(128, 128, 108, 0, 7); c.stroke(); c.fillStyle = fg; c.textAlign = 'center'; c.textBaseline = 'middle'; const t = initials(p.name); c.font = fontCSS('serif', t.length > 1 ? 112 : 140); c.fillText(t, 128, 136); }));
+  const tex = canvasTex(canvas(256, 256, c => { c.fillStyle = color; c.beginPath(); c.arc(128, 128, 126, 0, 7); c.fill(); c.strokeStyle = rgba(fg, .8); c.lineWidth = 6; c.beginPath(); c.arc(128, 128, 108, 0, 7); c.stroke(); c.fillStyle = fg; c.textAlign = 'center'; c.textBaseline = 'middle'; const t = initials(p.name); c.font = fontCSS('serif', t.length > 1 ? 112 : 140); c.fillText(t, 128, 136); }, 2));
   const m = M.cut(tex, .18), R = .42, out = .95;
   B.box(M.dark, .04, .04, out + .1, x, y + R + .12, out / 2 + .02); B.box(M.dark, .03, .5, .03, x, y + R - .3, .03, { rx: -.9 });
   B.push(m, new THREE.CircleGeometry(R, 28), x + .022, y, out * .62, 0, Math.PI / 2, 0); B.push(m, new THREE.CircleGeometry(R, 28), x - .022, y, out * .62, 0, -Math.PI / 2, 0);
@@ -127,7 +129,7 @@ function hangingSign(S, B, p, x, y, color, side = 1) {
 /* an A-board on the pavement */
 function aBoard(S, B, p, x, z, color, r) {
   const M = S.M, fg = luma(color) > .35 ? INK : CREAM;
-  const tex = canvasTex(canvas(256, 384, c => { c.fillStyle = color; c.fillRect(0, 0, 256, 384); c.strokeStyle = rgba(fg, .7); c.lineWidth = 5; c.strokeRect(14, 14, 228, 356); c.fillStyle = fg; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = fontCSS('serif', 150); c.fillText(initials(p.name)[0], 128, 150); c.font = fontCSS('caps', 54); spaced(c, 'OPEN', 128, 292, 8); }));
+  const tex = canvasTex(canvas(256, 384, c => { c.fillStyle = color; c.fillRect(0, 0, 256, 384); c.strokeStyle = rgba(fg, .7); c.lineWidth = 5; c.strokeRect(14, 14, 228, 356); c.fillStyle = fg; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = fontCSS('serif', 150); c.fillText(initials(p.name)[0], 128, 150); c.font = fontCSS('caps', 54); spaced(c, 'OPEN', 128, 292, 8); }, 2));
   const m = M.sign(tex, .12), ry = (r() - .5) * .5;
   const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; const b = new Batch(); S.blocks.push([x, z, .42]);
   b.box(M.dark, .58, .95, .03, 0, .02, .13, { rx: -.2 }); b.box(M.dark, .58, .95, .03, 0, .02, -.13, { rx: .2 });
@@ -136,7 +138,7 @@ function aBoard(S, B, p, x, z, color, r) {
 }
 /* a tub with a clipped shrub or flowers, beside a door */
 function tub(S, B, x, z, r, color) {
-  const M = S.M; S.blocks.push([x, z, .34]); B.cyl(M.paint(color, .7), .27, .21, .42, x, 0, z, 12); B.cyl(M.soil, .24, .24, .03, x, .4, z, 12);
+  const M = S.M; S.blocks.push([x, z, .34]); contact(B, M, x, z, .52, .45); B.cyl(M.paint(color, .7), .27, .21, .42, x, 0, z, 20); B.cyl(M.paint(color, .7), .29, .27, .06, x, .37, z, 20); B.cyl(M.soil, .24, .24, .03, x, .43, z, 20);
   if (r() < .5) B.push(M.leaf(), leafBall(.34, r, { hue: .29, detail: 2, squash: 1, light: .15, sat: .46 }), x, .76, z);
   else flowers(B, M, x, .44, z, .42, .42, r);
 }

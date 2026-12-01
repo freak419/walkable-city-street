@@ -8,6 +8,7 @@ import { makeMats, flagTex, grainTex, glowTex } from './kit.js';
 import { makeShared } from './buildings.js';
 import { buildStreet, constrain, HW, DEPTH, APRON } from './street.js';
 import { makePost } from './post.js';
+import { makeSurfaces } from './surfaces.js';
 
 const SUN_IN_SKY = new THREE.Vector3(-30, 23.3, -380).normalize();   // where the sun sits in the six sky pictures
 const SKY_TURN = .62;                                                // the sky is turned so the low sun stands ahead and to the left of the lane
@@ -21,13 +22,16 @@ export async function createTown(o) {
   const listeners = []; const on = (t, ev, fn, opt) => { t.addEventListener(ev, fn, opt); listeners.push(() => t.removeEventListener(ev, fn, opt)); };
 
   /* ---------- renderer ---------- */
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: !!o.antialias, powerPreference: 'high-performance', stencil: false });      // phones smooth edges in the canvas itself; desktops use the FXAA pass in post.js
-  let dpr = Math.min(window.devicePixelRatio || 1, lite ? 1.5 : 1.75);
-  renderer.setPixelRatio(dpr); renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = 1.08;
-  renderer.shadowMap.enabled = !lite; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', stencil: false });
+  const phone = matchMedia('(pointer: coarse)').matches, weak = (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory && navigator.deviceMemory <= 4);
+  let quality = weak ? (phone ? 0 : 1) : (lite || phone ? 1 : 2);
+  const tiers = [{ name: 'low', pixelRatio: 1, shadows: 1024 }, { name: 'medium', pixelRatio: 1.5, shadows: 2048 }, { name: 'high', pixelRatio: 2, shadows: 4096 }];
+  let dpr = Math.min(window.devicePixelRatio || 1, tiers[quality].pixelRatio);
+  renderer.setPixelRatio(dpr); renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   const scene = new THREE.Scene(); scene.background = new THREE.Color(FOG); scene.fog = new THREE.FogExp2(FOG, .0046);
   const camera = new THREE.PerspectiveCamera(66, 1, .08, 900); camera.rotation.order = 'YXZ';
-  let post = (!lite && o.post !== false) ? makePost(renderer) : null;
+  let post = (quality > 0 && o.post !== false) ? makePost(renderer, quality) : null;
 
   on(canvas, 'webglcontextlost', e => { e.preventDefault(); if (!disposed && o.onLost) o.onLost(); });
 
@@ -38,12 +42,17 @@ export async function createTown(o) {
   const tl = new THREE.TextureLoader(manager), aniso = Math.min(lite ? 4 : 8, renderer.capabilities.getMaxAnisotropy());
   const tex = (name, srgb = true) => { const t = tl.load(`${base}tex/${name}.webp${V}`); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = aniso; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
   const T = { brick: tex('brick'), stonewall: tex('stonewall'), rooftile: tex('rooftile'), planks: tex('planks'), grass: tex('grass'), cobble: tex('cobble'), brickN: lite ? null : tex('brick_nor', false), cobbleN: lite ? null : tex('cobble_nor', false) };
-  const sky = new THREE.CubeTextureLoader(manager).setPath(base + 'sky/').load(['px', 'nx', 'py', 'ny', 'pz', 'nz'].map(f => f + (lite ? '_s' : '') + '.jpg' + V), t => {
-    t.colorSpace = THREE.SRGBColorSpace; scene.background = t; scene.backgroundRotation.y = SKY_TURN; scene.environmentRotation.y = SKY_TURN;
-    const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromCubemap(t).texture; scene.environmentIntensity = .85; pm.dispose();
-  });
   await Promise.all([fontsReady, loaded]);
+  // A seamless equirectangular dusk gradient supplies both the sky and filtered reflections.
+  const skyCanvas = document.createElement('canvas'); skyCanvas.width = 2048; skyCanvas.height = 1024;
+  const sx = skyCanvas.getContext('2d'), gradient = sx.createLinearGradient(0, 0, 0, 1024);
+  for (const [at, color] of [[0, '#35344e'], [.28, '#6d5a74'], [.46, '#d29b8e'], [.5, '#e8b38f'], [.56, '#a88883'], [1, '#514852']]) gradient.addColorStop(at, color);
+  sx.fillStyle = gradient; sx.fillRect(0, 0, 2048, 1024);
+  const sky = new THREE.CanvasTexture(skyCanvas); sky.colorSpace = THREE.SRGBColorSpace; sky.mapping = THREE.EquirectangularReflectionMapping;
+  scene.background = sky; scene.backgroundRotation.y = SKY_TURN; scene.environmentRotation.y = SKY_TURN;
+  const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromEquirectangular(sky).texture; scene.environmentIntensity = 1.0; pm.dispose();
   T.flag = flagTex(); T.grain = grainTex(); T.flag.anisotropy = T.grain.anisotropy = aniso;
+  T.surface = makeSurfaces(quality === 2 ? 1024 : 512, aniso);
 
   /* ---------- the street ---------- */
   const M = makeMats(T, lite), S = makeShared(M, lite); S.v = V;
@@ -59,11 +68,21 @@ export async function createTown(o) {
   const fill = new THREE.DirectionalLight('#ffdcc6', .6); fill.position.set(-sunFlat.x * 60 + 20, 55, -sunFlat.z * 60); scene.add(fill);
   // One shared, non-shadow-casting light follows the occupied or approached room.
   const roomLight = new THREE.PointLight('#ffd39a', 32, 15, 2); roomLight.visible = false; scene.add(roomLight);
-  if (!lite) {
-    sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0004; sun.shadow.normalBias = .05; sun.updateMatrixWorld(); sun.target.updateMatrixWorld();
-    const view = new THREE.Matrix4().lookAt(sun.position, mid, new THREE.Vector3(0, 1, 0)).setPosition(sun.position).invert(), b = new THREE.Box3(), v = new THREE.Vector3(), x = HW + DEPTH + 3, z0 = APRON + 3, z1 = -st.len - st.plaza.r * 2 - 2;
-    for (const cx of [-x, x]) for (const cy of [0, 15]) for (const cz of [z0, z1]) b.expandByPoint(v.set(cx, cy, cz).applyMatrix4(view));
-    const c = sun.shadow.camera; c.left = b.min.x; c.right = b.max.x; c.bottom = b.min.y; c.top = b.max.y; c.near = Math.max(1, -b.max.z - 5); c.far = -b.min.z + 5; c.updateProjectionMatrix();
+  sun.castShadow = true; sun.shadow.bias = -.00008; sun.shadow.normalBias = .018; sun.shadow.radius = 1.5;
+  const shadowCam = sun.shadow.camera;
+  shadowCam.left = shadowCam.bottom = -28; shadowCam.right = shadowCam.top = 28; shadowCam.near = .5; shadowCam.far = 160; shadowCam.updateProjectionMatrix();
+  function shadowQuality() {
+    const size = Math.min(tiers[quality].shadows, renderer.capabilities.maxTextureSize);
+    sun.shadow.mapSize.set(size, size);
+    if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
+    sun.shadow.needsUpdate = true;
+  }
+  shadowQuality();
+  function followShadow(pos) {
+    const x = Math.round(pos.x * 2) / 2, z = Math.round(pos.z * 2) / 2;
+    if (sun.target.position.x === x && sun.target.position.z === z) return;
+    sun.target.position.set(x, 1, z); sun.position.copy(sun.target.position).addScaledVector(sunDir, 80);
+    sun.shadow.needsUpdate = true;
   }
 
   /* ---------- halos round every lamp and bulb: one draw call ---------- */
@@ -199,15 +218,23 @@ export async function createTown(o) {
   on(window, 'resize', resize); resize();
   renderer.info.autoReset = false;
   const draw = () => { if (window.__norender) return; renderer.info.reset(); if (post) post.render(scene, camera); else { renderer.setRenderTarget(null); renderer.render(scene, camera); } };
-  let last = performance.now(), slow = 0, fast = 0, raf = 0, seen = '';
+  let last = performance.now(), slow = 0, raf = 0, seen = '';
   function frame(now) {
     if (disposed) return; raf = 0;
     const real = Math.min(.1, Math.max(.001, ((now || performance.now()) - last) / 1000)); last = now || performance.now();
     step(window.__dt || real);
+    followShadow(camera.position);
     const view = camera.position.x.toFixed(4) + camera.position.y.toFixed(4) + camera.position.z.toFixed(4) + camera.rotation.x.toFixed(4) + camera.rotation.y.toFixed(4);
     const drew = view !== seen || force > 0 || window.__hold; if (drew) { draw(); seen = view; if (force > 0) force--; }                                          // nothing in the street moves by itself: a still view costs no drawing
-    if (!window.__hold && !window.__dt) {                                            // too slow? first a softer picture, then no glow pass
-      if (drew && real > .034) { if (++slow > 50) { slow = 0; if (dpr > 1) { dpr = Math.max(1, dpr - .25); resize(); } else if (post) { post.dispose(); post = null; resize(); } } } else if (++fast > 240) { fast = 0; slow = 0; }
+    if (!window.__hold && !window.__dt && drew) {
+      slow = real > 1 / 45 ? slow + 1 : Math.max(0, slow - 2);
+      if (slow > 90 && quality > 0) {
+        slow = 0; quality--; dpr = Math.min(window.devicePixelRatio || 1, tiers[quality].pixelRatio);
+        shadowQuality();
+        if (quality === 0 && post) { post.dispose(); post = null; }
+        else if (post) post.setQuality(quality);
+        resize();
+      }
     }
     if (!window.__hold && !document.hidden) raf = requestAnimationFrame(frame);
   }
@@ -223,7 +250,7 @@ export async function createTown(o) {
     setStick(x, y) { stick.x = x; stick.y = y; if (x || y) { auto = null; face = null; } },
     resize, frameStep(dt = .1) { window.__hold = true; window.__dt = dt; frame(performance.now()); window.__dt = 0; },
     shot(n = 2, q = .9) { window.__hold = true; for (let i = 0; i < n; i++) frame(performance.now()); return canvas.toDataURL('image/jpeg', q); },
-    stats() { return { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, textures: renderer.info.memory.textures, geometries: renderer.info.memory.geometries, dpr, post: !!post }; },
+    stats() { return { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, textures: renderer.info.memory.textures, geometries: renderer.info.memory.geometries, dpr, quality: tiers[quality].name, post: !!post }; },
     dispose() { disposed = true; cancelAnimationFrame(raf); listeners.forEach(f => f()); if (post) post.dispose(); scene.traverse(x => { if (x.geometry) x.geometry.dispose(); const m = x.material; if (m) (Array.isArray(m) ? m : [m]).forEach(k => { for (const v of Object.values(k)) if (v && v.isTexture) v.dispose(); k.dispose(); }); }); sky.dispose(); if (scene.environment) scene.environment.dispose(); renderer.dispose(); },
   };
 }

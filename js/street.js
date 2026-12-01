@@ -3,7 +3,7 @@
    ground, the gate, the little square with its fountain, lamps, trees, benches, the strings of lights and the hills.
    The lane runs north along -z; the visitor starts at the south end, z > 0. */
 import * as THREE from 'three';
-import { Batch, rng, canvas, canvasTex, tree, leafBall, flowers, pool, fontCSS, spaced } from './kit.js';
+import { Batch, rng, canvas, canvasTex, tree, leafBall, flowers, pool, contact, fontCSS, spaced } from './kit.js';
 import { buildProject, styleOf, seedOf, nominalWidth } from './buildings.js';
 
 export const HW = 5.2;                                     // half the distance between the two rows of facades
@@ -44,7 +44,7 @@ function bench(B, M, blocks, x, z, ry) {
   for (const [mat, list] of g.parts) for (const geo of list) { geo.applyMatrix4(m); B.push(mat, geo); }
   blocks.push({ x: x - Math.cos(ry) * .5, z: z + Math.sin(ry) * .5, r: .5 }, { x: x + Math.cos(ry) * .5, z: z - Math.sin(ry) * .5, r: .5 });
 }
-function planter(B, M, blocks, x, z, w, d, r, tones) { B.box(M.stone('#bfb6a8'), w, .46, d, x, 0, z, { tile: 1.4 }); B.box(M.soil, w - .14, .03, d - .14, x, .44, z); flowers(B, M, x, .47, z, w - .2, d - .2, r, tones); blocks.push({ x, z, r: Math.max(w, d) * .55 }); }
+function planter(B, M, blocks, x, z, w, d, r, tones) { contact(B, M, x, z, w * .7, d * .7); B.box(M.stone('#bfb6a8'), w, .46, d, x, 0, z, { tile: 1.4 }); B.box(M.sill, w + .04, .07, d + .04, x, .4, z, { bevel: true }); B.box(M.soil, w - .14, .03, d - .14, x, .47, z); flowers(B, M, x, .5, z, w - .2, d - .2, r, tones); blocks.push({ x, z, r: Math.max(w, d) * .55 }); }
 function streetTree(B, G, M, blocks, x, z, r, y = 0) {
   G.sheet(M.metal('#2a2c2f', .7), 1.25, 1.25, x, .012, z);
   tree(B, M, x, z, r, { h: 5 + r() * 1.2, crown: 1.7 + r() * .4, hue: [.11, .085, .27, .14, .3][(r() * 5) | 0], y }); blocks.push({ x, z, r: .32 });
@@ -95,7 +95,7 @@ export function buildStreet({ scene, M, S, T, projects, street, lite }) {
     B.push(M.dark, new THREE.TorusGeometry(.5, .025, 6, 16, Math.PI / 2), k * (gx - .5), gh - 1.35, gz, 0, 0, k > 0 ? Math.PI / 2 : 0); }
   const title = street.title.toUpperCase(), bw = gx * 2 - .5, bh = .92;
   const gt = canvasTex(canvas(1024, Math.round(1024 * bh / bw), (x, W, H) => { x.fillStyle = '#173a33'; x.fillRect(0, 0, W, H); x.strokeStyle = '#f1dcae'; x.lineWidth = 5; x.strokeRect(12, 12, W - 24, H - 24); x.lineWidth = 2; x.strokeRect(22, 22, W - 44, H - 44); x.fillStyle = '#f6e7c4'; x.textAlign = 'center'; x.textBaseline = 'middle';
-    let size = H * .62; for (;;) { x.font = fontCSS('caps', size); const tw = [...title].reduce((a, ch) => a + x.measureText(ch).width, 0) + size * .14 * (title.length - 1); if (tw < W - 110 || size < 14) break; size -= 2; } spaced(x, title, W / 2, H / 2 + size * .06, size * .14); }));
+    let size = H * .62; for (;;) { x.font = fontCSS('caps', size); const tw = [...title].reduce((a, ch) => a + x.measureText(ch).width, 0) + size * .14 * (title.length - 1); if (tw < W - 110 || size < 14) break; size -= 2; } spaced(x, title, W / 2, H / 2 + size * .06, size * .14); }, 2));
   const gm = M.sign(gt, .5); B.box(M.dark, bw + .1, bh + .1, .08, 0, gh - 1.0, gz); B.panel(gm, bw, bh, 0, gh - .95, gz + .045); B.panel(gm, bw, bh, 0, gh - .95, gz - .045, { ry: Math.PI });
   B.box(M.dark, .02, .5, .02, 0, gh - 1.5, gz); B.box(M.glow('#ffd9a0', 3.4), .2, .28, .2, 0, gh - 1.78, gz); B.box(M.dark, .24, .04, .24, 0, gh - 1.5, gz); halos.push([0, gh - 1.64, gz, 2.2]); pool(B, M, 0, gz, 3, 3, '#ffb060', .36);
   for (const k of [-1, 1]) gooseSpot(k * 2.2);
