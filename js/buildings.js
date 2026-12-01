@@ -44,13 +44,12 @@ function storey(B, mat, w, y0, h, holes, { t = T, tile = 0, z = 0 } = {}) {
 }
 /* the rest of the building behind the facade: a solid block (sides, back, and a lid) */
 function mass(B, mat, w, y0, h, d, { tile = 0, z0 = -T } = {}) { B.box(mat, w, h, d + z0, 0, y0, (z0 - d) / 2, tile ? { tile } : {}); }
-/* a lit shop interior behind the ground-floor glass, so the window has depth as you walk past */
-function shopRoom(S, B, r, w, h, d, wallMat, { depth = 2.0, tone = '#ffbf80', glow = .55, back = true, tile = 0 } = {}) {
-  const o = tile ? { tile } : {};
-  B.box(S.shell(tone, glow), w - .36, h - .08, depth - .06, 0, .04, -T - depth / 2);
-  if (back) B.panel(S.room(r), w - .36, h - .08, 0, .04, -T - depth + .06);
-  B.box(wallMat, .15, h, depth, -w / 2 + .075, 0, -T - depth / 2, o); B.box(wallMat, .15, h, depth, w / 2 - .075, 0, -T - depth / 2, o);
-  B.box(wallMat, w, h, d - T - depth, 0, 0, (-T - depth - d) / 2, o);
+/* Full-depth room shell. The existing facade forms the front wall and doorway. */
+function shopRoom(S, B, r, w, h, d, wallMat, { tile = 0 } = {}) {
+  const o = tile ? { tile } : {}, depth = d - T;
+  B.box(wallMat, .18, h, depth, -w / 2 + .09, 0, (-T - d) / 2, o);
+  B.box(wallMat, .18, h, depth, w / 2 - .09, 0, (-T - d) / 2, o);
+  B.box(wallMat, w, h, .18, 0, 0, -d + .09, o);
 }
 
 /* ---------- openings ---------- */
@@ -71,11 +70,15 @@ function door(S, B, r, x, { w = 1.3, h = 2.9, leaf, trim, side = 1, double = fal
   B.box(M.sill, w + .34, .07, .62, x, 0, .06);                                    // the step
   const leaves = double ? [[x - w / 4, w / 2 - .03, 1], [x + w / 4, w / 2 - .03, -1]] : [[x, w - .1, side]];
   for (const [lx, lw, hs] of leaves) {
-    B.box(leaf, lw, lh, .06, lx, .07, z);
-    B.box(M.paint(shade('#' + leaf.color.getHexString(), -.05), .5), lw - .3, .5, .02, lx, .24, z + .035);
-    B.panel(S.pane(r, true), lw - .3, lh - 1.12, lx, .95, z + .034);
-    B.box(leaf, .04, lh - 1.12, .03, lx, .95, z + .04);
-    B.box(M.brass(), .04, .3, .06, lx + hs * (lw / 2 - .13), 1.02, z + .06);
+    const pivot = new THREE.Group(), b = new Batch();
+    pivot.position.set(lx - hs * lw / 2, 0, z);
+    const cx = hs * lw / 2;
+    b.box(leaf, lw, lh, .06, cx, .07, 0);
+    b.box(M.paint(shade('#' + leaf.color.getHexString(), -.05), .5), lw - .3, .5, .02, cx, .24, .035);
+    b.panel(S.pane(r, true), lw - .3, lh - 1.12, cx, .95, .034);
+    b.box(leaf, .04, lh - 1.12, .03, cx, .95, .04);
+    b.box(M.brass(), .04, .3, .06, cx + hs * (lw / 2 - .13), 1.02, .06);
+    b.build(pivot); S.doorGroup.add(pivot); S.doors.push({ pivot, direction: hs });
   }
   B.box(trim, w, .09, .12, x, lh + .07, z);                                       // transom bar and the fanlight over it
   if (h - lh - .22 > .1) B.panel(S.pane(r, true), w - .1, h - lh - .2, x, lh + .16, z);
@@ -185,7 +188,7 @@ function terrace(S, B, g, p, w, d, r, pic) {
   hangingSign(S, B, p, -dx * .0 + side * (w / 2 - .2), y1 + 1.0, shade(col, -.06), side);
   // on the pavement
   tub(S, B, dx - side * .95, .5, r, shade(col, -.25)); if (r() < .7) g.add(aBoard(S, B, p, wx - side * (ww / 2 - .5), 1.15, shade(col, -.05), r));
-  return { h: y + .7, doorX: dx };
+  return { h: y + .7, doorX: dx, doorWidth: 1.3 };
 }
 
 /* 2. GABLE: a plastered house with its gable to the street, shutters, flower boxes, the picture framed upstairs */
@@ -196,7 +199,7 @@ function gable(S, B, g, p, w, d, r, pic) {
   // ground floor: a bay window, the door, a small side window
   storey(B, wall, w, 0, gh, [{ x: bx, w: bw, y: .6, h: 2.1 }, { x: dx, w: 1.3, y: 0, h: 2.75 }, { x: sx2, w: .9, y: 1.0, h: 1.5 }], { tile: 3 });
   shopRoom(S, B, r, w, gh, d, wall, { tile: 3 });
-  B.box(M.stone('#b9b0a2'), w + .04, .5, .06, 0, 0, .03, { tile: 1.6 });                                                                              // stone plinth
+  for (const [a, b] of [[-w / 2, dx - .65], [dx + .65, w / 2]]) B.box(M.stone('#b9b0a2'), b - a, .5, .06, (a + b) / 2, 0, .03, { tile: 1.6 }); // plinth leaves the doorway clear
   // the bay: a glazed box standing proud of the wall with its own little roof
   S.blocks.push([bx - bw * .3, .2, .5], [bx + bw * .3, .2, .5], [bx, .2, .5]);
   B.box(paint, bw + .2, .6, .5, bx, 0, .25); B.box(paint, bw + .3, .12, .6, bx, 2.7, .28); B.box(M.tile('#c9b9a8'), bw + .4, .08, .72, bx, 2.86, .3, { rx: .22 });
@@ -238,7 +241,7 @@ function gable(S, B, g, p, w, d, r, pic) {
   const cxh = -side * w * .26; B.box(M.brick('#dcc7a2'), .7, 2.2, .6, cxh, y2 + rh * .2, -d * .5, { tile: 2.2 }); B.box(M.sill, .8, .08, .7, cxh, y2 + rh * .2 + 2.2, -d * .5); B.cyl(M.paint('#a8563a', .9), .1, .12, .34, cxh, y2 + rh * .2 + 2.28, -d * .5, 8);
   pool(B, M, bx, 1.5, 2.2, 1.4, '#ffbe78', .36);
   tub(S, B, dx + side * .98, .45, r, shade(col, -.25)); tub(S, B, dx - side * .98, .45, r, shade(col, -.25));
-  return { h: y2 + rh, doorX: dx };
+  return { h: y2 + rh, doorX: dx, doorWidth: 1.3 };
 }
 
 /* 3. GALLERY: a glass front under a plain rendered wall, the picture hung inside like a canvas, tall letters above */
@@ -246,23 +249,15 @@ function gallery(S, B, g, p, w, d, r, pic) {
   const M = S.M, col = p.color, darkWall = r() < .5, wallC = darkWall ? '#3a3d45' : '#ece6da', wall = M.render(wallC), frame = M.metal('#17191d', .5), accent = M.paint(col, .45), side = r() < .5 ? -1 : 1;
   const gh = 3.5, uh = 3.6, gw = w - 1.0, dx = side * (gw / 2 - .7);
   storey(B, wall, w, 0, gh, [{ x: 0, w: gw, y: .12, h: gh - .42 }], { tile: 3 });
-  // a white room behind the glass
-  const depth = 3.0; B.box(S.shell('#ffe9cc', .5), w - .36, gh - .4, depth - .06, 0, .1, -T - depth / 2);
-  B.box(wall, .15, gh, depth, -w / 2 + .075, 0, -T - depth / 2, { tile: 3 }); B.box(wall, .15, gh, depth, w / 2 - .075, 0, -T - depth / 2, { tile: 3 }); B.box(wall, w, gh, d - T - depth, 0, 0, (-T - depth - d) / 2, { tile: 3 });
-  B.sheet(M.wood('#c9a67a'), w - .4, depth - .1, 0, .13, -T - depth / 2, { tile: 1.6 });
-  // the picture on the back wall, a plinth with a small sculpture, a bench
-  const px = -side * .7, ph = Math.min(2.25, gh - 1.1), pw = Math.min(ph / .75, gw - 2.4), pH = pw * .75;
-  B.box(M.paint('#fbf7ee', .8), pw + .1, pH + .1, .05, px, 1.0 - .05, -T - depth + .08); B.panel(M.picture(pic), pw, pH, px, 1.0, -T - depth + .115);
-  const sxp = px + side * (pw / 2 + .9); B.box(M.paint('#f6f1e6', .8), .5, 1.0, .5, sxp, .12, -T - 1.6); B.push(M.paint(col, .35), new THREE.TorusKnotGeometry(.17, .06, 48, 8), sxp, 1.42, -T - 1.6);
-  B.box(M.wood('#8a6a4a'), 1.5, .08, .4, px - side * .2, .5, -T - .9); for (const k of [-.6, .6]) B.box(frame, .05, .38, .34, px - side * .2 + k, .12, -T - .9);
-  for (let i = 0; i < 5; i++) { B.cyl(frame, .05, .05, .12, -gw / 2 + .6 + i * (gw - 1.2) / 4, gh - .42, -T - .8, 8); B.sph(M.glow('#fff3d6', 3.2), .04, -gw / 2 + .6 + i * (gw - 1.2) / 4, gh - .43, -T - .8, { seg: 6, rings: 4 }); }
-  // steel and glass
-  B.panel(S.glass, gw, gh - .42, 0, .12, -.12);
-  const bays = Math.max(3, Math.round(gw / 1.9)), bayW = gw / bays; for (let i = 0; i <= bays; i++) B.box(frame, .06, gh - .42, .1, -gw / 2 + i * bayW, .12, -.12);
-  B.box(frame, gw, .06, .1, 0, .12, -.12); B.box(frame, gw, .06, .1, 0, gh - .36, -.12);
-  const di = side > 0 ? bays - 1 : 0, ddx = -gw / 2 + (di + .5) * bayW;                                         // the door is the end bay
-  B.box(frame, bayW, .07, .1, ddx, 2.3, -.12); B.box(M.brass(), .04, .9, .06, ddx - side * (bayW / 2 - .22), .8, -.06); B.box(M.sill, bayW + .2, .07, .5, ddx, 0, .1);
-  pool(B, M, ddx, .9, 1.5, 1.2, '#ffe0b0', .46); pool(B, M, px, 1.6, gw * .5, 1.7, '#ffe6c0', .34);
+  shopRoom(S, B, r, w, gh, d, wall, { tile: 3 });
+  // Steel and glass, with the end bay kept clear for a hinged door.
+  const bays = Math.max(3, Math.round(gw / 1.9)), bayW = gw / bays, di = side > 0 ? bays - 1 : 0, ddx = -gw / 2 + (di + .5) * bayW;
+  for (let i = 0; i < bays; i++) if (i !== di) B.panel(S.glass, bayW, gh - .42, -gw / 2 + (i + .5) * bayW, .12, -.12);
+  for (let i = 0; i <= bays; i++) B.box(frame, .06, gh - .42, .1, -gw / 2 + i * bayW, .12, -.12);
+  for (let i = 0; i < bays; i++) if (i !== di) B.box(frame, bayW, .06, .1, -gw / 2 + (i + .5) * bayW, .12, -.12);
+  B.box(frame, gw, .06, .1, 0, gh - .36, -.12);
+  door(S, B, r, ddx, { w: bayW, h: 2.8, leaf: frame, trim: frame, side: -side });
+  pool(B, M, ddx, .9, 1.5, 1.2, '#ffe0b0', .46);
   // a slim canopy and a fin in the project's colour
   B.box(accent, bayW + .7, .1, 1.3, ddx, 2.62, .6); B.box(accent, .22, gh + uh + .2, .5, side * (w / 2 - .11), 0, .25);
   // upper wall: tall letters, a ribbon window
@@ -277,7 +272,7 @@ function gallery(S, B, g, p, w, d, r, pic) {
   const bt = canvasTex(canvas(128, 384, c => { c.fillStyle = shade(col, -.04); c.fillRect(0, 0, 128, 384); c.fillStyle = luma(col) > .32 ? INK : CREAM; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = fontCSS('serif', 96); c.fillText(initials(p.name)[0], 64, 96); c.fillRect(30, 180, 68, 3); c.font = fontCSS('caps', 34); c.save(); c.translate(64, 280); c.fillText('OPEN', 0, 0); c.restore(); }));
   const bm = M.cut(bt, .12), bxn = side * (w / 2 - .11); for (const k of [-1, 1]) B.push(bm, new THREE.PlaneGeometry(.55, 1.65), bxn + k * .012, gh + 1.6, .95, 0, k * Math.PI / 2, 0); B.box(frame, .04, .04, .8, bxn, gh + 2.45, .85); B.box(frame, .04, .04, .8, bxn, gh + .74, .85);
   tub(S, B, ddx + side * .0 - side * (bayW / 2 + .5), .5, r, '#2b2d32');
-  return { h: gh + uh + .25, doorX: ddx };
+  return { h: gh + uh + .25, doorX: ddx, doorWidth: bayW };
 }
 
 /* 4. MARQUEE: a deco front with a lit canopy carrying the name, the picture as a framed screen above it */
@@ -316,17 +311,37 @@ function marquee(S, B, g, p, w, d, r, pic) {
   const bl = canvasTex(canvas(128, 256, c => { c.fillStyle = shade(col, -.06); c.fillRect(0, 0, 128, 256); c.strokeStyle = '#fff3da'; c.lineWidth = 5; c.strokeRect(10, 10, 108, 236); c.fillStyle = '#fff3da'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = fontCSS('serif', 124); c.fillText(initials(p.name)[0], 64, 134); }));
   B.box(accentD, .3, 1.9, .95, 0, top + 1.2, .3); const blm = M.sign(bl, .7); for (const k of [-1, 1]) B.panel(blm, .85, 1.7, k * .156, top + 1.3, .3, { ry: k * Math.PI / 2 });
   for (const k of [-1, 1]) tub(S, B, k * (mw / 2 - .1), 1.2, r, '#17181b');
-  return { h: top + 3.1, doorX: 0 };
+  return { h: top + 3.1, doorX: 0, doorWidth: 2.5 };
 }
 
 const DRAW = { terrace, gable, gallery, marquee };
+
+/* The same unit geometry and small palette are shared by every room. */
+function interior(S, B, g, p, w, d, pic, style) {
+  if (!S.roomBox) S.roomBox = new THREE.BoxGeometry(1, 1, 1);
+  const M = S.M, wallColor = ({ terrace: '#e8d1ae', gable: '#e9dfca', gallery: '#ede6da', marquee: '#d9c2a5' })[style], wall = M.paint(wallColor, .9);
+  const floor = M.wood('#b99470'), ceiling = M.paint('#f2dfbf', .9), trim = M.paint(shade(p.color, -.1), .6);
+  const box = (mat, x, y, z, sx, sy, sz) => { const m = new THREE.Mesh(S.roomBox, mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.receiveShadow = true; g.add(m); };
+  const innerW = w - .4, innerD = d - T - .2, centerZ = (-T - d + .2) / 2, height = 3.1;
+  box(floor, 0, .025, centerZ, innerW, .05, innerD);
+  box(ceiling, 0, height, centerZ, innerW, .08, innerD);
+  for (const side of [-1, 1]) box(wall, side * (w / 2 - .2), height / 2, centerZ, .05, height, innerD);
+  box(wall, 0, height / 2, -d + .2, innerW, height, .05);
+  const pw = Math.min(2.7, innerW - 1), ph = pw * .75, z = -d + .24;
+  B.box(trim, pw + .2, ph + .2, .06, 0, .88, z);
+  B.panel(M.picture(pic), pw, ph, 0, .98, z + .04);
+  B.panel(M.sign(nameSign(p, pw, .38, { bg: wallColor, fg: '#35281e', kind: 'serif', border: false }), .4), pw, .38, 0, .48, z + .04);
+  B.box(M.glow('#ffe1aa', 1.8), 1.1, .06, .18, 0, height - .1, -d * .5);
+}
 
 /* Build one project's building. Returns the site record the town keeps: the group, its size, where the door is. */
 export function buildProject(S, p, i, w, d = 8) {
   const style = styleOf(p, i), seed = seedOf(p), r = rng(seed), g = new THREE.Group(), B = new Batch(); g.name = p.slug;
   const pic = projectPicture(p, 4 / 3, S.picW, S.v || '');
-  const h0 = S.halos.length, b0 = S.blocks.length, out = DRAW[style](S, B, g, p, w, d, r, pic);
+  S.doorGroup = g; S.doors = [];
+  const h0 = S.halos.length, b0 = S.blocks.length, out = DRAW[style](S, B, g, p, w, d, r, pic), doors = S.doors;
+  interior(S, B, g, p, w, d, pic, style);
   B.build(g);
   const hit = new THREE.Mesh(new THREE.BoxGeometry(w, out.h, d + 2), new THREE.MeshBasicMaterial()); hit.position.set(0, out.h / 2, -d / 2 + 1); hit.visible = false; g.add(hit);
-  return { project: p, slug: p.slug, style, group: g, w, d, h: out.h, door: [out.doorX, 3.0], hit, picture: pic, signName: p.name, halos: S.halos.splice(h0), blocks: S.blocks.splice(b0) };
+  return { project: p, slug: p.slug, style, group: g, w, d, h: out.h, door: [out.doorX, 3.0], doorWidth: out.doorWidth, doors, doorAngle: 0, hit, picture: pic, signName: p.name, halos: S.halos.splice(h0), blocks: S.blocks.splice(b0) };
 }

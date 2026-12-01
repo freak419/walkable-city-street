@@ -70,7 +70,7 @@ export function buildStreet({ scene, M, S, T, projects, street, lite }) {
     const s = buildProject(S, lot.p, lot.i, lot.w, DEPTH); s.side = lot.side;
     s.group.position.set(lot.side ? HW : -HW, 0, lot.z); s.group.rotation.y = lot.side ? -Math.PI / 2 : Math.PI / 2; s.group.updateMatrixWorld(true); root.add(s.group);
     const w2l = v => s.group.localToWorld(v); s.doorW = w2l(new THREE.Vector3(s.door[0], 0, s.door[1])); s.hit.userData.site = s;
-    { const fx = lot.side ? HW : -HW, fz = (s.doorW.z + lot.z) / 2; s.yaw = Math.atan2(-(fx - s.doorW.x), -(fz - s.doorW.z)); }      // at the door the visitor is turned a little toward the middle of the front, so the sign and the picture are in view
+    s.yaw = lot.side ? -Math.PI / 2 : Math.PI / 2; // face the doorway, so walking forward enters it
     for (const h of s.halos) { const v = w2l(new THREE.Vector3(h[0], h[1], h[2])); halos.push([v.x, v.y, v.z, h[3]]); }
     for (const b of s.blocks) { const v = w2l(new THREE.Vector3(b[0], 0, b[1])); blocks.push({ x: v.x, z: v.z, r: b[2] }); }
     doorZ[lot.side].push(s.doorW.z + .31 * ((s.doorW.z + lot.z) / 2 - s.doorW.z)); sites.push(s);      // where the visitor's line of sight from the door stop crosses the kerb: no post or trunk may stand there

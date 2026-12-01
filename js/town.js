@@ -57,6 +57,8 @@ export async function createTown(o) {
   const mid = new THREE.Vector3(0, 0, (APRON - st.len - st.plaza.r * 2) / 2);
   const sun = new THREE.DirectionalLight('#ffb478', 2.5); sun.position.copy(mid).addScaledVector(sunDir, 140); sun.target.position.copy(mid); scene.add(sun, sun.target);
   const fill = new THREE.DirectionalLight('#ffdcc6', .6); fill.position.set(-sunFlat.x * 60 + 20, 55, -sunFlat.z * 60); scene.add(fill);
+  // One shared, non-shadow-casting light follows the occupied or approached room.
+  const roomLight = new THREE.PointLight('#ffd39a', 32, 15, 2); roomLight.visible = false; scene.add(roomLight);
   if (!lite) {
     sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0004; sun.shadow.normalBias = .05; sun.updateMatrixWorld(); sun.target.updateMatrixWorld();
     const view = new THREE.Matrix4().lookAt(sun.position, mid, new THREE.Vector3(0, 1, 0)).setPosition(sun.position).invert(), b = new THREE.Box3(), v = new THREE.Vector3(), x = HW + DEPTH + 3, z0 = APRON + 3, z1 = -st.len - st.plaza.r * 2 - 2;
@@ -92,12 +94,45 @@ export async function createTown(o) {
   on(canvas, 'pointerup', endLook); on(canvas, 'pointercancel', endLook);
 
   const siteOf = q => (typeof q === 'number' ? sites[q] : typeof q === 'string' ? sites.find(s => s.slug === q) : q) || null;
+  for (const s of sites) s.roomInverse = s.group.matrixWorld.clone().invert();
+  const local = (s, p) => p.clone().applyMatrix4(s.roomInverse);
+  const inside = (s, p) => { const v = local(s, p); return v.z < .62 && v.z > -s.d && Math.abs(v.x) < s.w / 2; };
+  // Resolve a step against the room rectangle and the narrow doorway corridor.
+  function constrainWalk(pos, before) {
+    const room = sites.find(s => inside(s, before));
+    if (room) {
+      const a = local(room, before), b = local(room, pos), half = room.doorWidth / 2 - .28, dx = room.door[0];
+      b.x = THREE.MathUtils.clamp(b.x, -room.w / 2 + .48, room.w / 2 - .48);
+      b.z = Math.max(-room.d + .5, b.z);
+      if (a.z <= -.68 && b.z > -.68 && Math.abs(b.x - dx) > half) b.z = -.68;
+      if (a.z > -.68 || b.z > -.68) {
+        if (a.z > -.68) b.x = THREE.MathUtils.clamp(b.x, dx - half, dx + half);
+        if (Math.abs(b.x - dx) > half) b.z = Math.min(b.z, -.68);
+      }
+      room.group.localToWorld(b); pos.x = b.x; pos.z = b.z;
+      if (local(room, pos).z >= .62) constrain(pos, st);
+      return;
+    }
+    for (const s of sites) {
+      const a = local(s, before), b = local(s, pos), half = s.doorWidth / 2 - .28;
+      if (a.z >= .62 && b.z < .62 && Math.abs(b.x - s.door[0]) <= half && s.doorAngle > 1.05) {
+        b.x = THREE.MathUtils.clamp(b.x, s.door[0] - half, s.door[0] + half);
+        b.z = Math.max(-s.d + .5, b.z); s.group.localToWorld(b); pos.x = b.x; pos.z = b.z; return;
+      }
+    }
+    constrain(pos, st);
+  }
   function placeAt(s) { player.pos.set(s.doorW.x, 0, s.doorW.z); player.yaw = s.yaw; player.pitch = .17; vel.set(0, 0); auto = null; face = null; }
   function walkTo(q) {
     const s = siteOf(q); if (!s) return false;
     if (reduced) { placeAt(s); onArrive(s); return true; }                           // reduced motion: no camera ride, you are simply there
-    const laneX = Math.max(-1.6, Math.min(1.6, player.pos.x)), path = [];
-    if (Math.abs(player.pos.z - s.doorW.z) > 2.2 || Math.abs(player.pos.x) > 2.4 && Math.sign(player.pos.x) !== Math.sign(s.doorW.x)) { if (Math.abs(player.pos.x - laneX) > .3) path.push({ x: laneX, z: player.pos.z }); path.push({ x: laneX, z: s.doorW.z }); }
+    const laneX = Math.max(-1.6, Math.min(1.6, player.pos.x)), path = [], room = sites.find(k => inside(k, player.pos));
+    if (room) {
+      const exit = room.group.localToWorld(new THREE.Vector3(room.door[0], 0, -1));
+      path.push({ x: exit.x, z: exit.z }, { x: room.doorW.x, z: room.doorW.z });
+    }
+    const from = room ? room.doorW : player.pos;
+    if (Math.abs(from.z - s.doorW.z) > 2.2 || Math.abs(from.x) > 2.4 && Math.sign(from.x) !== Math.sign(s.doorW.x)) { if (Math.abs(from.x - laneX) > .3) path.push({ x: laneX, z: from.z }); path.push({ x: laneX, z: s.doorW.z }); }
     path.push({ x: s.doorW.x, z: s.doorW.z });
     auto = { site: s, path, k: 0 }; face = null; stuck = 0; return true;
   }
@@ -122,13 +157,30 @@ export async function createTown(o) {
       const sn = Math.sin(player.yaw), cs = Math.cos(player.yaw); wx = (-sn * f + cs * sd) * speed; wz = (-cs * f - sn * sd) * speed;
     }
     const k = 1 - Math.exp(-dt * (auto ? 14 : 9)); vel.x += (wx - vel.x) * k; vel.y += (wz - vel.y) * k;
-    const before = player.pos.clone(); player.pos.x += vel.x * dt; player.pos.z += vel.y * dt; constrain(player.pos, st);
+    const before = player.pos.clone(); player.pos.x += vel.x * dt; player.pos.z += vel.y * dt; constrainWalk(player.pos, before);
     const moved = before.distanceTo(player.pos), walking = moved > .004;
     if (auto) { stuck = moved < .01 ? stuck + dt : 0; if (stuck > 1.4) { const s = auto.site; placeAt(s); onArrive(s); } }
     if (face) { face.t += dt; const e = 1 - Math.exp(-dt * 5); player.yaw = lerpAngle(player.yaw, face.yaw, e); player.pitch += (face.pitch - player.pitch) * e; if (face.t > 1.4) face = null; }
     if (walking && !reduced) bob += moved * 1.75;
-    // which door is the visitor standing at?
-    let best = null, bd = 2.9; if (started) for (const s of sites) { const d = Math.hypot(s.doorW.x - player.pos.x, s.doorW.z - player.pos.z) - (s === near ? .6 : 0); if (d < bd) { bd = d; best = s; } }      // the door you are at keeps the card until another is clearly nearer
+    // Animate doors even when the camera is still, and select the card for an occupied room or open doorway.
+    let best = null, bd = Infinity, lightSite = null, animated = false;
+    if (started) for (const s of sites) {
+      const p = local(s, player.pos), occupied = p.z < .62 && p.z > -s.d && Math.abs(p.x) < s.w / 2;
+      const distance = Math.hypot(p.x - s.door[0], p.z), opening = distance < 3.35;
+      const target = opening ? 1.48 : 0, previous = s.doorAngle;
+      s.doorAngle += (target - s.doorAngle) * (1 - Math.exp(-dt * 4));
+      if (Math.abs(target - s.doorAngle) < .002) s.doorAngle = target;
+      if (s.doorAngle !== previous) animated = true;
+      for (const leaf of s.doors) leaf.pivot.rotation.y = leaf.direction * s.doorAngle;
+      if (occupied || (opening && s.doorAngle > .7)) {
+        const score = occupied ? -1 : distance;
+        if (score < bd) { bd = score; best = s; }
+      }
+      if (occupied || (!lightSite && opening)) lightSite = s;
+    }
+    if (animated) force = Math.max(force, 2);
+    roomLight.visible = !!lightSite;
+    if (lightSite) roomLight.position.copy(lightSite.group.localToWorld(new THREE.Vector3(0, 2.7, -lightSite.d * .5)));
     if (best !== near) { near = best; onNear(best); }
     // camera
     if (!started && !reduced) { idle += dt; camera.position.set(st.spawn.x + Math.sin(idle * .22) * .5, 1.72, camera.aspect < 1 || canvas.clientHeight < 480 ? 2.2 : st.spawn.z + .6); /* upright and sideways phones start just past the gate, so the street's name is not on screen twice */ camera.rotation.set(.045 + Math.sin(idle * .31) * .012, Math.sin(idle * .17) * .09, 0); }
