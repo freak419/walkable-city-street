@@ -215,7 +215,7 @@ export async function createTown(o) {
     const moved = before.distanceTo(player.pos), walking = moved > .004;
     if (auto) { stuck = moved < .01 ? stuck + dt : 0; if (stuck > 1.4) { const s = auto.site; placeAt(s); onArrive(s); } }
     if (face) { face.t += dt; damp(player, 'yaw', face.yaw, .28, dt, true); damp(player, 'pitch', face.pitch, .28, dt); if (face.t > 1.6) face = null; }
-    if (walking && !reduced) bob += moved * 1.75;
+    if (walking && !reduced) bob += moved * 2.1;                                                       // about one and a half steps a second at walking pace, the rhythm of the big Walkable City
     bobAmp += ((walking ? Math.min(1, moved / dt / 4.3) : 0) - bobAmp) * (1 - Math.exp(-dt * 7));       // the step in the walk fades in and out with the pace
     // Animate doors even when the camera is still, and select the card for an occupied room or open doorway.
     let best = null, bd = Infinity, lightSite = null, animated = false;
@@ -243,7 +243,9 @@ export async function createTown(o) {
     else {
       const lk = reduced || window.__dt ? 1 : 1 - Math.exp(-dt * 22);
       eye.yaw = lerpAngle(eye.yaw, player.yaw, lk); eye.pitch += (player.pitch - eye.pitch) * lk;
-      camera.position.set(player.pos.x, 1.66 + (reduced ? 0 : Math.sin(bob * 3.6) * .028 * bobAmp), player.pos.z); camera.rotation.set(eye.pitch, eye.yaw, 0);
+      // A stride, not a bounce: the view leans gently from one foot to the other (once per two steps) and barely rises.
+      const sway = reduced ? 0 : Math.sin(bob * .5) * bobAmp, lift = reduced ? 0 : Math.sin(bob) * .011 * bobAmp;
+      camera.position.set(player.pos.x + Math.cos(eye.yaw) * sway * .032, 1.66 + lift, player.pos.z - Math.sin(eye.yaw) * sway * .032); camera.rotation.set(eye.pitch, eye.yaw, -sway * .0035);
       if (blend) {                                                                                      // glide from where the camera was (the opening view, another spot nearby) instead of cutting
         blend.t += dt / .9;
         if (blend.t >= 1 || window.__dt) blend = null;
