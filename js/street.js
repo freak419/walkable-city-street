@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { Batch, rng, canvas, canvasTex, tree, leafBall, flowers, pool, contact, fontCSS, spaced } from './kit.js';
 import { buildProject, styleOf, seedOf, nominalWidth } from './buildings.js';
+import { createFountain } from './fountain.js';
 
 export const HW = 5.2;                                     // half the distance between the two rows of facades
 export const DEPTH = 8, APRON = 12, PLAZA_R = 9.5;
@@ -176,9 +177,10 @@ export function buildStreet({ scene, M, S, T, projects, street, lite }) {
 
   /* ----- the little square at the north end: fountain, benches, a ring wall ----- */
   const px = plaza.x, pz = plaza.z, PR = plaza.r, st = M.paint('#8f877c', .92), st2 = M.paint('#7d766c', .92);
-  B.cyl(st2, 2.5, 2.6, .16, px, 0, pz, 32); B.cyl(st, 2.4, 2.46, .4, px, .16, pz, 32); B.cyl(st2, 2.56, 2.5, .1, px, .5, pz, 32); B.cyl(M.water, 2.25, 2.25, .02, px, .585, pz, 32);
-  B.cyl(st, .3, .42, .5, px, .5, pz, 12); B.cyl(st2, .22, .3, .95, px, 1.0, pz, 12); B.cyl(st, 1.05, .28, .28, px, 1.9, pz, 24); B.cyl(st2, 1.1, 1.05, .06, px, 2.18, pz, 24); B.cyl(M.water, .96, .96, .02, px, 2.225, pz, 24);
-  B.cyl(st, .1, .16, .55, px, 2.2, pz, 8); B.sph(st2, .19, px, 2.9, pz, { seg: 14, rings: 10 }); B.cyl(M.jet, .012, .05, .5, px, 3.05, pz, 6);
+  B.cyl(st2, 2.5, 2.6, .16, px, 0, pz, 32); B.cyl(st, 2.4, 2.46, .4, px, .16, pz, 32); B.cyl(st2, 2.56, 2.5, .1, px, .5, pz, 32);
+  B.cyl(st, .3, .42, .5, px, .5, pz, 12); B.cyl(st2, .22, .3, .95, px, 1.0, pz, 12); B.cyl(st, 1.05, .28, .28, px, 1.9, pz, 24); B.cyl(st2, 1.1, 1.05, .06, px, 2.18, pz, 24);
+  B.cyl(st, .1, .16, .55, px, 2.2, pz, 8); B.sph(st2, .19, px, 2.9, pz, { seg: 14, rings: 10 });
+  const fountain = createFountain(px, pz, lite); root.add(fountain.root);
   blocks.push({ x: px, z: pz, r: 2.85 }); pool(B, M, px, pz, 5.5, 5.5, '#ffb873', .16);
   for (let a = 0; a < 40; a++) { const ang = (a + .5) / 40 * 6.283, x = px + Math.sin(ang) * (PR + .2), z = pz + Math.cos(ang) * (PR + .2); if (z > pz && Math.abs(x) < HW + .5) continue; const seg = 6.283 * (PR + .2) / 40 + .06; B.box(wallM, seg, .75, .4, x, 0, z, { ry: ang, tile: 1.6 }); B.box(M.sill, seg, .08, .5, x, .75, z, { ry: ang }); if (a % 2) hedge(B, M, seg * 2, 1.3, .8, px + Math.sin(ang) * (PR + .95), 0, pz + Math.cos(ang) * (PR + .95), r, ang); }
   for (const ang of [.95, -.95, 2.2, -2.2, Math.PI]) { const x = px + Math.sin(ang) * (PR - 1.0), z = pz + Math.cos(ang) * (PR - 1.0); bench(B, M, blocks, x, z, ang + Math.PI); }
@@ -204,7 +206,7 @@ export function buildStreet({ scene, M, S, T, projects, street, lite }) {
     const hills = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true })); root.add(hills); }
 
   G.build(root, { cast: false }); B.build(root);
-  return { root, plan, sites, blocks, halos, len, plaza, spawn: { x: 0, z: zS - 3.4, yaw: 0 }, south: zS - 1.3 };
+  return { root, plan, sites, blocks, halos, fountain, len, plaza, spawn: { x: 0, z: zS - 3.4, yaw: 0 }, south: zS - 1.3 };
 }
 
 /* Is a point somewhere the visitor may stand? If not, the nearest point that is. */

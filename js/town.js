@@ -282,6 +282,7 @@ export async function createTown(o) {
     if (disposed) return; raf = 0;
     const real = Math.min(.1, Math.max(.001, ((now || performance.now()) - last) / 1000)); last = now || performance.now();
     step(window.__dt || real);
+    if (st.fountain.step(camera, window.__dt || real, !reduced && !document.hidden)) force = Math.max(force, 1);
     followShadow(camera.position);
     const view = camera.position.x.toFixed(4) + camera.position.y.toFixed(4) + camera.position.z.toFixed(4) + camera.rotation.x.toFixed(4) + camera.rotation.y.toFixed(4);
     const drew = view !== seen || force > 0 || window.__hold; if (drew) { draw(); seen = view; if (force > 0) force--; }                                          // nothing in the street moves by itself: a still view costs no drawing
