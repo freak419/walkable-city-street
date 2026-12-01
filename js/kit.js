@@ -186,8 +186,17 @@ export function makeMats(T, lite) {
     contact: () => get('contact', () => { const m = new THREE.MeshBasicMaterial({ map: glowTex(), color: '#17121a', transparent: true, opacity: .28, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 }); m.userData.noShadow = true; m.userData.order = 1; return m; }),
   };
   const off = m => { m.polygonOffset = true; m.polygonOffsetFactor = -1; m.polygonOffsetUnits = -1; return m; };
-  M.cobble = std({ ...maps('cobble', T.cobble), normalScale: new THREE.Vector2(.8, .8), color: '#c4b8ae', roughness: .9 });
-  M.cobblePlaza = off(M.cobble.clone()); M.flag = std({ ...maps('stone', T.flag), color: '#d8cfc2', roughness: .95 }); M.flagPlaza = off(M.flag.clone()); M.flagPlaza.polygonOffsetFactor = -2;
+  M.cobble = std({ ...maps('cobble', T.cobble), normalScale: new THREE.Vector2(.9, .9), color: '#d9c8b6', roughness: 1, metalness: 0, envMapIntensity: 1.25 });
+  // World-space, low-frequency variation breaks up repeated setts without animation or extra textures.
+  M.cobble.onBeforeCompile = shader => {
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vPavingPosition;').replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvPavingPosition = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vPavingPosition;\nfloat pavingVariation() { vec2 p = vPavingPosition.xz; return sin(p.x * .31 + p.y * .19) * .5 + sin(p.x * .13 - p.y * .071 + 1.7) * .5; }')
+      .replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb *= 1.0 + pavingVariation() * .10;')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + pavingVariation() * .045, .6, 1.0);');
+  };
+  M.cobblePlaza = off(std({ ...maps('plaster', T.grain), color: '#d8c6b4', vertexColors: true, roughness: .86, metalness: 0 }));
+  M.gutter = std({ ...maps('cobble', T.cobble), color: '#b8aa9b', roughness: 1, normalScale: new THREE.Vector2(.65, .65) });
+  M.flag = std({ ...maps('stone', T.flag), color: '#d8cfc2', roughness: .95 }); M.flagPlaza = off(M.flag.clone()); M.flagPlaza.polygonOffsetFactor = -2;
   M.grass = std({ map: T.grass, color: '#b4cc7c', roughness: 1 });
   M.water = std({ color: '#2c4f5c', roughness: .05, metalness: .35, envMapIntensity: 2.2 }); M.water.userData.noShadow = true;
   M.jet = std({ color: '#dff1f6', roughness: .1, transparent: true, opacity: .32, depthWrite: false, emissive: '#bfe6f0', emissiveIntensity: .25 }); M.jet.userData.noShadow = true;

@@ -1,11 +1,39 @@
 /* Seamless procedural PBR surfaces, generated once per town and shared by its materials. */
 import * as THREE from 'three';
 
+const fract = n => n - Math.floor(n);
+const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const hash = (x, y, seed = 0) => fract(Math.sin(x * 127.1 + y * 311.7 + seed * 71.3) * 43758.5453);
+
+/* The same periodic stone boundaries drive colour, height and roughness. */
+function sett(u, v) {
+  const rows = 10, cols = 8, yy = v * rows, row = Math.floor(yy), fy = fract(yy);
+  const x = u * cols + (row % 2) * .5, cell = Math.floor(x);
+  const boundary = i => i + (hash((i + cols) % cols, row, 1) - .5) * .3;
+  let col = cell; if (x < boundary(col)) col--; else if (x >= boundary(col + 1)) col++;
+  const left = boundary(col), right = boundary(col + 1), fx = (x - left) / (right - left), id = (col % cols + cols) % cols;
+  const wobble = Math.sin((fy * 3 + hash(id, row, 2)) * 6.283185) * .014;
+  const ex = Math.max(0, Math.min(fx + wobble, 1 - fx - wobble)), ey = Math.min(fy, 1 - fy);
+  // A rounded-rectangle signed distance gives softened corners and a narrow joint.
+  const corner = .15, qx = Math.max(corner - ex, 0), qy = Math.max(corner - ey, 0);
+  const edge = Math.min(ex, ey, corner - Math.hypot(qx, qy));
+  const stone = smooth(.013, .06, edge), worn = smooth(.025, .14, edge);
+  const variation = hash(id, row, 3), tint = hash(id, row, 4) - .5, relief = hash(id, row, 5) - .5;
+  const grain = Math.sin(6.283185 * (u * 71 + v * 43)) * Math.sin(6.283185 * (u * 113 - v * 61));
+  const fleck = Math.sin(6.283185 * (u * 181 - v * 137)) * Math.sin(6.283185 * (u * 97 + v * 149));
+  const top = .64 + (variation - .5) * .21 + grain * .025 + fleck * .014;
+  const joint = .32 + grain * .018 + fleck * .012;
+  const t = joint * (1 - stone) + top * stone;
+  const height = .16 + stone * (.48 + relief * .12) + worn * (grain * .025 + fleck * .012);
+  const rough = .98 * (1 - stone) + stone * (.72 + (variation - .5) * .08 + grain * .025);
+  return [height, [t * (1.025 + tint * .07), t * (1 - tint * .025), t * (.96 - tint * .06)], rough];
+}
+
 function pattern(kind, u, v) {
   const fract = n => n - Math.floor(n), smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
   const grain = Math.sin(6.28318 * (u * 31 + v * 17)) * Math.sin(6.28318 * (u * 13 - v * 37));
   let height = .55, tone = .75, rough = .84;
-  if (kind === 'brick' || kind === 'stone' || kind === 'cobble') {
+  if (kind === 'brick' || kind === 'stone') {
     const rows = kind === 'brick' ? 8 : 6, cols = kind === 'brick' ? 4 : 5;
     const yy = v * rows, row = Math.floor(yy), xx = u * cols + (row % 2) * .5;
     const edge = Math.min(fract(xx), 1 - fract(xx), fract(yy), 1 - fract(yy));
@@ -35,9 +63,9 @@ export function makeSurfaces(size = 1024, anisotropy = 8) {
   for (const kind of ['brick', 'stone', 'cobble', 'wood', 'roof', 'plaster', 'cloth', 'glass']) {
     const n = size * size, heights = new Float32Array(n), colors = new Uint8Array(n * 4), normals = new Uint8Array(n * 4), roughness = new Uint8Array(n * 4);
     for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
-      const i = y * size + x, [h, t, r] = pattern(kind, x / size, y / size), k = i * 4;
-      heights[i] = h; const c = Math.max(0, Math.min(255, Math.round(t * 255))), q = Math.max(0, Math.min(255, Math.round(r * 255)));
-      colors[k] = colors[k + 1] = colors[k + 2] = c; colors[k + 3] = 255;
+      const i = y * size + x, [h, t, r] = kind === 'cobble' ? sett(x / size, y / size) : pattern(kind, x / size, y / size), k = i * 4;
+      heights[i] = h; const color = Array.isArray(t) ? t : [t, t, t], q = Math.max(0, Math.min(255, Math.round(r * 255)));
+      for (let c = 0; c < 3; c++) colors[k + c] = Math.max(0, Math.min(255, Math.round(color[c] * 255))); colors[k + 3] = 255;
       roughness[k] = roughness[k + 1] = roughness[k + 2] = q; roughness[k + 3] = 255;
     }
     for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {

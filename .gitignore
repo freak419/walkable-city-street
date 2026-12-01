@@ -9,3 +9,4 @@ vendor/*
 !vendor/THREE-LICENSE.txt
 blender/work/
 __pycache__/
+vendor/

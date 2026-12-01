@@ -60,6 +60,22 @@ function bike(B, M, blocks, x, z, ry, color) {
   blocks.push({ x, z, r: .55 });
 }
 
+/* Individually tinted tapered stones in concentric, staggered courses around the fountain. */
+function plazaPaving(radius) {
+  const pos = [], uv = [], colors = [], normals = [], random = rng(4187), color = new THREE.Color();
+  const add = (r, a, tint) => { const x = Math.cos(a) * r, y = Math.sin(a) * r; pos.push(x, y, 0); uv.push(x * .8, y * .8); normals.push(0, 0, 1); colors.push(tint.r, tint.g, tint.b); };
+  for (let inner = 0, row = 0; inner < radius; inner += .38, row++) {
+    const outer = Math.min(radius, inner + .38), middle = (inner + outer) / 2;
+    const count = Math.max(8, Math.round(2 * Math.PI * middle / .48)), step = Math.PI * 2 / count, gap = Math.min(.028 / Math.max(middle, .3), step * .16), offset = row % 2 * step / 2;
+    for (let i = 0; i < count; i++) {
+      const a = i * step + offset + gap / 2, b = (i + 1) * step + offset - gap / 2, ri = inner + (inner ? .01 : 0), ro = outer - .01;
+      const t = .72 + random() * .27, warmth = (random() - .5) * .07; color.setRGB(t * (1 + warmth), t, t * (1 - warmth));
+      for (const [rad, angle] of [[ri,a],[ro,a],[ro,b],[ri,a],[ro,b],[ri,b]]) add(rad, angle, color);
+    }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3)); return g;
+}
+
 export function buildStreet({ scene, M, S, T, projects, street, lite }) {
   const plan = planStreet(projects), { len, plaza } = plan, r = rng(20261201), B = new Batch(), G = new Batch(), halos = [], blocks = [], sites = [];
   const root = new THREE.Group(); scene.add(root);
@@ -82,9 +98,20 @@ export function buildStreet({ scene, M, S, T, projects, street, lite }) {
   /* ----- ground ----- */
   const zS = APRON, zN = -len - 1, L = zS - zN, zc = (zS + zN) / 2, lane = 2.5;
   G.sheet(M.cobble, lane * 2, L, 0, 0, zc, { tile: 2.6 });
-  for (const k of [-1, 1]) { G.sheet(M.flag, HW - lane, L, k * (HW + lane) / 2, 0, zc, { tile: 2.4, u0: k * .31 }); G.box(M.stone('#8f877c'), .22, .03, L, k * lane, -.012, zc, { tile: 1.2 }); }
-  const disc = new THREE.CircleGeometry(plaza.r, 56); { const uv = disc.attributes.uv, pos = disc.attributes.position; for (let i = 0; i < uv.count; i++) uv.setXY(i, pos.getX(i) / 2.6, pos.getY(i) / 2.6); }
-  G.push(M.cobblePlaza, disc, plaza.x, .012, plaza.z, -Math.PI / 2, 0, 0);
+  for (const k of [-1, 1]) {
+    G.sheet(M.flag, HW - lane, L, k * (HW + lane) / 2, 0, zc, { tile: 2.4, u0: k * .31 });
+    G.box(M.stone('#8f877c'), .22, .03, L, k * lane, -.012, zc, { tile: 1.2 });
+    // Long gutter stones and separate kerb blocks, with visible narrow joints.
+    const n = Math.ceil(L / .82), length = L / n;
+    G.sheet(M.paint('#665b53', 1), .39, L, k * (lane - .29), .004, zc);
+    for (let i = 0; i < n; i++) {
+      const z = zN + (i + .5) * length;
+      G.box(M.gutter, .36, .018, length - .025, k * (lane - .29), .004, z, { bevel: .012 });
+      G.box(M.sill, .20, .036, length - .025, k * lane, .003, z, { bevel: .012 });
+    }
+  }
+  G.push(M.paint('#716158', 1), new THREE.CircleGeometry(plaza.r, 96), plaza.x, .011, plaza.z, -Math.PI / 2, 0, 0);
+  G.push(M.cobblePlaza, plazaPaving(plaza.r - 1.6), plaza.x, .016, plaza.z, -Math.PI / 2, 0, 0);
   const ring = new THREE.RingGeometry(plaza.r - 1.6, plaza.r, 56, 1); { const uv = ring.attributes.uv, pos = ring.attributes.position; for (let i = 0; i < uv.count; i++) uv.setXY(i, pos.getX(i) / 2.4, pos.getY(i) / 2.4); }
   G.push(M.flagPlaza, ring, plaza.x, .02, plaza.z, -Math.PI / 2, 0, 0);
   const lawn = new THREE.CircleGeometry(420, 48); { const uv = lawn.attributes.uv, pos = lawn.attributes.position; for (let i = 0; i < uv.count; i++) uv.setXY(i, pos.getX(i) / 7, pos.getY(i) / 7); }
