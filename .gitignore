@@ -3,4 +3,8 @@
 node_modules/
 dist/
 *.zip
+vendor/*
+!vendor/loaders/
+!vendor/utils/
+!vendor/THREE-LICENSE.txt
 vendor/

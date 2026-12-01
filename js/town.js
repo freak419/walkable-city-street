@@ -95,7 +95,7 @@ export async function createTown(o) {
 
   /* ---------- the visitor ---------- */
   const player = { pos: new THREE.Vector3(st.spawn.x, 0, st.spawn.z), yaw: st.spawn.yaw, pitch: 0 }, keys = {}, vel = new THREE.Vector2(), stick = { x: 0, y: 0 };
-  let started = false, auto = null, face = null, near = null, hover = null, bob = 0, stuck = 0, idle = 0, look = null;
+  let started = false, auto = null, face = null, near = null, hover = null, bob = 0, stuck = 0, idle = 0, look = null, updateModelDoor = null;
   const isTyping = e => /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable;
   on(window, 'keydown', e => { if (isTyping(e) || e.metaKey || e.ctrlKey || e.altKey) return; const k = e.key.toLowerCase(); keys[k] = true; if (started && ['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) { auto = null; face = null; if (k.startsWith('arrow') && !(e.target.closest && e.target.closest('a,button,[role=dialog]'))) e.preventDefault(); } });
   on(window, 'keyup', e => { keys[e.key.toLowerCase()] = false; });
@@ -190,7 +190,7 @@ export async function createTown(o) {
       s.doorAngle += (target - s.doorAngle) * (1 - Math.exp(-dt * 4));
       if (Math.abs(target - s.doorAngle) < .002) s.doorAngle = target;
       if (s.doorAngle !== previous) animated = true;
-      for (const leaf of s.doors) leaf.pivot.rotation.y = leaf.direction * s.doorAngle;
+      for (const leaf of s.doors) { if (leaf.closed) updateModelDoor(leaf, s.doorAngle); else leaf.pivot.rotation.y = leaf.direction * s.doorAngle; }
       if (occupied || (opening && s.doorAngle > .7)) {
         const score = occupied ? -1 : distance;
         if (score < bd) { bd = score; best = s; }
@@ -241,6 +241,30 @@ export async function createTown(o) {
   on(document, 'visibilitychange', () => { force = 3; if (!document.hidden && !raf && !window.__hold) { last = performance.now(); raf = requestAnimationFrame(frame); } });
   await Promise.race([Promise.all(sites.map(s => s.picture.userData.ready)), new Promise(r => setTimeout(r, 6000))]);
   renderer.compile(scene, camera); progress(1); raf = requestAnimationFrame(frame);
+  // Wait for the first generated street frame; optional models never delay the town.
+  const customSites = sites.filter(s => s.project.model);
+  if (customSites.length) requestAnimationFrame(() => {
+    if (disposed) return;
+    import('./models.js').then(({ loadModel, attachModel, disposeModel, setModelDoorAngle }) => {
+      updateModelDoor = setModelDoorAngle;
+      for (const s of customSites) {
+        let model;
+        Promise.resolve().then(() => {
+          const url = new URL(s.project.model, new URL(base, document.baseURI));
+          if (V && url.origin === location.origin) url.searchParams.set('v', o.version);
+          return loadModel(s, url.href);
+        }).then(loaded => {
+          model = loaded; if (disposed) { disposeModel(model); return; }
+          attachModel(s, model);
+          for (let i = s.haloStart; i < s.haloStart + s.haloCount; i++) hs[i] = 0;
+          hg.attributes.size.needsUpdate = true; sun.shadow.needsUpdate = true; force = Math.max(force, 3);
+        }).catch(error => {
+          if (model) { if (model.parent && model.parent.parent === s.group) s.group.remove(model.parent); disposeModel(model); }
+          if (!disposed) console.warn(`Walkable City: could not load model for ${s.project.name}; using the generated building.`, error);
+        });
+      }
+    }).catch(error => { if (!disposed) for (const s of customSites) console.warn(`Walkable City: could not load model for ${s.project.name}; using the generated building.`, error); });
+  });
 
   return {
     sites, street: st, player, camera, renderer, scene, lite,

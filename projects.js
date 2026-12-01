@@ -33,6 +33,7 @@ export const STREET = {
 };
 
 export const PROJECTS = [
+  // Optional example for any row: model: 'models/sunrise-bakery.glb',
   { name: 'Sunrise Bakery',       link: 'https://example.com/sunrise-bakery',  image: 'images/bakery.webp',   tagline: 'Bread and pastry, baked every morning',     color: '#c9573b' },
   { name: 'Paper Lantern Books',  link: 'https://example.com/paper-lantern',   image: 'images/bookshop.webp', tagline: 'An independent bookshop with a reading club', color: '#2f7d6b' },
   { name: 'North Light Gallery',  link: 'https://example.com/north-light',     image: 'images/gallery.webp',  tagline: 'Contemporary prints and small sculpture',    color: '#4f5fc4' },

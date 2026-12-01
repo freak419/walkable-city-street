@@ -17,7 +17,7 @@ export function normalise(rows, street = {}) {
   const projects = list.slice(0, MAX_ROWS).map((r, i) => {
     const name = str(r.name, 'Project ' + (i + 1));
     let slug = slugOf(name), n = 2; while (used.has(slug)) slug = slugOf(name) + '-' + n++; used.add(slug);
-    return { index: i, slug, name, link: safeLink(r.link ?? r.url), image: str(r.image), tagline: str(r.tagline), color: hex(r.color, PALETTE[i % PALETTE.length]) };
+    return { index: i, slug, name, link: safeLink(r.link ?? r.url), image: str(r.image), model: str(r.model), tagline: str(r.tagline), color: hex(r.color, PALETTE[i % PALETTE.length]) };
   });
   return {
     street: { title: str(street.title, 'Maker Street'), intro: str(street.intro, 'A small street where every building is a project. Walk up to a door to open it.'), by: str(street.by), byLink: street.byLink ? safeLink(street.byLink) : '' },

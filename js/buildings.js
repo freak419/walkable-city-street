@@ -340,10 +340,11 @@ function interior(S, B, g, p, w, d, pic, style) {
 export function buildProject(S, p, i, w, d = 8) {
   const style = styleOf(p, i), seed = seedOf(p), r = rng(seed), g = new THREE.Group(), B = new Batch(); g.name = p.slug;
   const pic = projectPicture(p, 4 / 3, S.picW, S.v || '');
-  S.doorGroup = g; S.doors = [];
-  const h0 = S.halos.length, b0 = S.blocks.length, out = DRAW[style](S, B, g, p, w, d, r, pic), doors = S.doors;
-  interior(S, B, g, p, w, d, pic, style);
-  B.build(g);
+  const exterior = new THREE.Group(), doorGroup = new THREE.Group(); g.add(exterior, doorGroup);
+  S.doorGroup = doorGroup; S.doors = [];
+  const h0 = S.halos.length, b0 = S.blocks.length, out = DRAW[style](S, B, exterior, p, w, d, r, pic), doors = S.doors;
+  B.build(exterior);
+  const roomBatch = new Batch(); interior(S, roomBatch, g, p, w, d, pic, style); roomBatch.build(g);
   const hit = new THREE.Mesh(new THREE.BoxGeometry(w, out.h, d + 2), new THREE.MeshBasicMaterial()); hit.position.set(0, out.h / 2, -d / 2 + 1); hit.visible = false; g.add(hit);
-  return { project: p, slug: p.slug, style, group: g, w, d, h: out.h, door: [out.doorX, 3.0], doorWidth: out.doorWidth, doors, doorAngle: 0, hit, picture: pic, signName: p.name, halos: S.halos.splice(h0), blocks: S.blocks.splice(b0) };
+  return { project: p, slug: p.slug, style, group: g, exterior, doorGroup, w, d, h: out.h, door: [out.doorX, 3.0], doorWidth: out.doorWidth, doors, doorAngle: 0, hit, picture: pic, signName: p.name, halos: S.halos.splice(h0), blocks: S.blocks.splice(b0) };
 }
