@@ -115,6 +115,7 @@ async function start() {
   });
   window.__town = town; window.__projects = projects;
   root.classList.add('live'); intro.classList.add('ready'); enterB.removeAttribute('aria-busy');
+  const still = $('#still'); if (still) setTimeout(() => still.remove(), reduced ? 0 : 1600);   // the live street has dissolved in over the photograph; it is no longer needed
   const at = enterB.dataset.at && bySlug[enterB.dataset.at];
   enterB.innerHTML = at ? `Walk in at ${esc(at.name)}` : 'Walk in';
   if (wantIn) walkIn();

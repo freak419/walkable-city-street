@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#17131c">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23173a33'/%3E%3Crect x='3.5' y='3.5' width='25' height='25' rx='3.5' fill='none' stroke='%23f1dcae' stroke-width='1.6'/%3E%3Cpath d='M9 22V11l7 7 7-7v11' fill='none' stroke='%23f6e7c4' stroke-width='2.6' stroke-linejoin='round' stroke-linecap='round'/%3E%3C/svg%3E">
 <!-- ld:start -->
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"ItemList","name":"Maker Street","description":"A small street where every building is a project. Walk up to a door to open it.","numberOfItems":6,"itemListElement":[{"@type":"ListItem","position":1,"name":"Sunrise Bakery","url":"https://example.com/sunrise-bakery","description":"Bread and pastry, baked every morning"},{"@type":"ListItem","position":2,"name":"Paper Lantern Books","url":"https://example.com/paper-lantern","description":"An independent bookshop with a reading club"},{"@type":"ListItem","position":3,"name":"North Light Gallery","url":"https://example.com/north-light","description":"Contemporary prints and small sculpture"},{"@type":"ListItem","position":4,"name":"Corner Cup","url":"https://example.com/corner-cup","description":"Coffee, cake and a table by the window"},{"@type":"ListItem","position":5,"name":"Oak and Iron","url":"https://example.com/oak-and-iron","description":"Furniture made to order"},{"@type":"ListItem","position":6,"name":"Field Studio","url":"https://example.com/field-studio","description":"Photography for people who make things"}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"ItemList","name":"Maker Street","description":"A small street at dusk. Walk up to a door to open it.","numberOfItems":6,"itemListElement":[{"@type":"ListItem","position":1,"name":"Sunrise Bakery","url":"https://example.com/sunrise-bakery","description":"Bread and pastry, baked every morning"},{"@type":"ListItem","position":2,"name":"Paper Lantern Books","url":"https://example.com/paper-lantern","description":"An independent bookshop with a reading club"},{"@type":"ListItem","position":3,"name":"North Light Gallery","url":"https://example.com/north-light","description":"Contemporary prints and small sculpture"},{"@type":"ListItem","position":4,"name":"Corner Cup","url":"https://example.com/corner-cup","description":"Coffee, cake and a table by the window"},{"@type":"ListItem","position":5,"name":"Oak and Iron","url":"https://example.com/oak-and-iron","description":"Furniture made to order"},{"@type":"ListItem","position":6,"name":"Field Studio","url":"https://example.com/field-studio","description":"Photography for people who make things"}]}</script>
 <!-- ld:end -->
 <!--
   Walkable City, street edition. MIT licence. Made by The Bailey Perspective.
@@ -23,6 +23,7 @@
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 <link rel="modulepreload" href="./vendor/three.module.min.js">
 <link rel="modulepreload" href="./js/town.js">
+<link rel="preload" as="image" href="images/street-entry.webp" media="(min-aspect-ratio:1/1) and (min-height:480px) and (prefers-reduced-motion:no-preference)" fetchpriority="high">
 <link rel="preload" href="fonts/manrope.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/bebas.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/dmserif.woff2" as="font" type="font/woff2" crossorigin>
@@ -39,6 +40,7 @@ button{font:inherit;color:inherit}
 [hidden]{display:none!important}
 :focus-visible{outline:2px solid var(--amber);outline-offset:3px;border-radius:6px}
 #scene{display:none}
+#still{display:none}
 
 /* the street nameplate: the same enamel sign that hangs over the gate */
 .plate{display:inline-block;font-family:var(--caps);letter-spacing:.14em;text-transform:uppercase;color:#f6e7c4;background:var(--enamel);border:2px solid var(--enamel-line);outline:3px solid var(--enamel);box-shadow:inset 0 0 0 4px var(--enamel),inset 0 0 0 5px rgba(241,220,174,.7),0 10px 30px rgba(0,0,0,.35);border-radius:5px;line-height:1;margin:0;font-weight:400;text-decoration:none}
@@ -56,7 +58,9 @@ h1.plate{font-size:clamp(2.6rem,9vw,5.2rem);padding:.22em .42em .14em .5em;max-w
 /* ---------- the opening: title, one line, the way in ---------- */
 #intro{padding:calc(var(--safe-t) + clamp(28px,7vh,72px)) clamp(20px,5vw,64px) 8px;max-width:1100px;margin:0 auto}
 #intro .lede{font-family:var(--serif);font-size:clamp(1.25rem,3.4vw,1.75rem);line-height:1.25;max-width:24ch;margin:1.1rem 0 1.4rem;text-wrap:balance}
-#intro .row{display:flex;flex-wrap:wrap;gap:10px}
+#intro .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+#intro .row-note{display:flex;align-items:center;gap:.75em;margin:0;color:var(--dim);font-size:.9rem;line-height:1.25;max-width:26ch}
+#intro .row-note::before{content:"";flex:none;width:2px;align-self:stretch;min-height:1.35em;border-radius:2px;background:rgba(241,220,174,.6)}
 #intro .how{display:none;color:var(--dim);font-size:.86rem;margin:1.1rem 0 0;max-width:46ch}
 #intro kbd{font:inherit;font-weight:700;color:var(--paper);padding:1px 6px;border-radius:5px;border:1px solid var(--faint);background:rgba(246,236,216,.08)}
 #load{display:none;height:3px;width:min(260px,70%);border-radius:3px;background:var(--faint);margin-top:1.2rem;overflow:hidden}
@@ -92,12 +96,33 @@ html:not(.town) #list .plink::before{content:"";position:absolute;inset:0;border
    ===================================================================================================== */
 html.town,html.town body{height:100%;overflow:hidden;overscroll-behavior:none}
 html.town body{background:#3a2a38;position:fixed;inset:0}
+/* The still behind the entry screen: the street exactly as the opening camera sees it, so the entry screen shows the
+   place itself and, when the street is ready, the live scene dissolves into it with the sign where it already was.
+   Shown only where the engine opens on the gate view (a landscape window at least 480px tall): there the camera's
+   field of view matches the photograph. Elsewhere the opening keeps the gradient behind it. */
+@media (min-aspect-ratio:1/1) and (min-height:480px) and (prefers-reduced-motion:no-preference){
+  html.town #still{display:block;position:fixed;inset:0;overflow:hidden;background:#2b2130;pointer-events:none}
+  html.town #still::after{content:"";position:absolute;inset:0;background:url(images/street-entry.webp) center/auto 100% no-repeat}
+}
+/* wider than 16:9 the street keeps its height and the extra width is a soft, darkened blur of the same frame, with the
+   still's own edges feathered into it so no cut is visible */
+@media (min-aspect-ratio:16.1/9) and (min-height:480px) and (prefers-reduced-motion:no-preference){
+  html.town #still::before{content:"";position:absolute;inset:-6%;background:linear-gradient(90deg,rgba(23,19,28,.92) 0%,rgba(23,19,28,.4) 10%,rgba(23,19,28,0) 24%,rgba(23,19,28,0) 76%,rgba(23,19,28,.4) 90%,rgba(23,19,28,.92) 100%),url(images/street-entry.webp) center/cover no-repeat;filter:blur(34px) saturate(.9) brightness(.55);transform:scale(1.08)}
+  html.town #still::after{inset:0 auto 0 50%;aspect-ratio:16/9;transform:translateX(-50%);background-size:100% 100%;-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 9%,#000 91%,transparent 100%);mask-image:linear-gradient(90deg,transparent 0,#000 9%,#000 91%,transparent 100%)}
+}
 html.town #scene{display:block;position:fixed;inset:0;width:100%;height:100%;touch-action:none;outline:none;cursor:grab;opacity:0;transition:opacity 1.2s ease}
 html.town.live #scene{opacity:1}
 html.town #scene.grabbing{cursor:grabbing}
 
 html.town #intro{position:fixed;inset:0;z-index:20;max-width:none;margin:0;display:flex;flex-direction:column;justify-content:flex-end;padding:24px clamp(20px,5vw,64px) calc(var(--safe-b) + clamp(24px,6vh,60px));background:linear-gradient(180deg,rgba(23,19,28,0) 0%,rgba(23,19,28,.12) 38%,rgba(23,19,28,.86) 100%);transition:opacity .5s ease}
 html.town:not(.live) #intro{background:linear-gradient(180deg,rgba(23,19,28,0) 0%,rgba(23,19,28,.5) 100%)}
+@media (min-aspect-ratio:1/1) and (min-height:480px){
+  /* over the photograph: the scrim begins under the sign, so the street's name stays clean, and gathers under the words */
+  html.town #intro{background:linear-gradient(180deg,rgba(23,19,28,0) 0%,rgba(23,19,28,0) 32%,rgba(23,19,28,.2) 52%,rgba(23,19,28,.72) 78%,rgba(23,19,28,.92) 100%)}
+  html.town:not(.live) #intro{background:linear-gradient(180deg,rgba(23,19,28,0) 0%,rgba(23,19,28,0) 32%,rgba(23,19,28,.3) 58%,rgba(23,19,28,.86) 100%)}
+  html.town h1.plate{font-size:clamp(1.9rem,3.1vw,3rem);padding:.26em .5em .17em .56em}
+  html.town #intro .lede{max-width:30ch}
+}
 html.town #intro.out{opacity:0;pointer-events:none}
 html.town #enter{display:inline-flex}
 html.town .help-open-list{display:none}
@@ -167,11 +192,12 @@ html.touch #card .btn{padding:.55rem .7rem;white-space:nowrap;font-size:.95rem}
 html.town .eyebrow{text-shadow:0 1px 10px rgba(23,19,28,.95),0 0 3px rgba(23,19,28,.8)}
 html.town #intro .lede,html.town #intro .how{text-shadow:0 1px 8px rgba(23,19,28,.8)}
 @media (max-width:520px){.hud .plate{font-size:1.05rem}.chip{font-size:.86rem;padding:.4rem .8rem}}
-@media (orientation:landscape) and (max-height:480px){html.town #intro{justify-content:center;padding-top:12px;padding-bottom:12px;background:linear-gradient(90deg,rgba(23,19,28,.92) 0%,rgba(23,19,28,.66) 48%,rgba(23,19,28,0) 80%)}html.town h1.plate{font-size:clamp(1.8rem,11vh,2.6rem)}html.town .eyebrow{margin-bottom:.4rem}html.town #intro .lede{font-size:1.1rem;max-width:32ch;margin:.6rem 0 .8rem}html.town #intro .how{margin-top:.6rem}html.town #load{margin-top:.6rem}}
+@media (orientation:landscape) and (max-height:479px){html.town #intro{justify-content:center;padding-top:12px;padding-bottom:12px;background:linear-gradient(90deg,rgba(23,19,28,.92) 0%,rgba(23,19,28,.66) 48%,rgba(23,19,28,0) 80%)}html.town h1.plate{font-size:clamp(1.8rem,11vh,2.6rem)}html.town .eyebrow{margin-bottom:.4rem}html.town #intro .lede{font-size:1.1rem;max-width:32ch;margin:.6rem 0 .8rem}html.town #intro .how{margin-top:.6rem}html.town #load{margin-top:.6rem}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
+<div id="still" aria-hidden="true"></div>
 <canvas id="scene" tabindex="-1" role="application" aria-label="The street. W A S D or the arrow keys walk, Enter opens the door you are at, M opens the list of projects."></canvas>
 
 <div class="hud" id="hud" hidden>
@@ -185,11 +211,12 @@ html.town #intro .lede,html.town #intro .how{text-shadow:0 1px 8px rgba(23,19,28
 <section id="intro">
   <p class="eyebrow">A walkable street</p>
   <h1 class="plate" id="title">Maker Street</h1>
-  <p class="lede" id="lede">A small street where every building is a project. Walk up to a door to open it.</p>
+  <p class="lede" id="lede">A small street at dusk. Walk up to a door to open it.</p>
   <div class="row">
     <button class="btn go" id="enter" type="button" disabled>Opening the street…</button>
     <a class="btn" id="browse" href="#directory">See the list</a>
     <button class="btn help-open help-open-list" type="button" aria-haspopup="dialog" aria-controls="remix-help" hidden>Make it yours</button>
+    <p class="row-note" id="row-note">Every building opens a project.</p>
   </div>
   <p class="how" id="how-desk"><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> or the arrow keys to walk · drag to look · click a building to walk to its door</p>
   <p class="how" id="how-touch" hidden>Joystick to walk · drag to look · tap a building to walk to its door</p>

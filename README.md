@@ -53,6 +53,14 @@ Buildings stand in list order: first row front left, second front right, and so 
 
 Preview other counts without editing: add `?rows=9` to the address and the list is repeated to nine rows.
 
+### The still behind the opening screen
+
+On a landscape screen the opening screen shows the street itself — the gate, the sign, the shopfronts — and dissolves into
+the live street when it is ready. That picture is `images/street-entry.webp`: the street exactly as the opening camera sees
+it (standing at the gate, looking up the lane). If you change the buildings or the number of rows, the street will still be
+right; only that first picture keeps the sample buildings, so it is worth taking a new one from the same spot before you
+publish. Portrait phones and tablets keep the plain gradient, because there the camera opens further up the lane.
+
 ### One more step before you publish
 
     node tools/sync-list.mjs
@@ -85,7 +93,7 @@ whether it is needed. Node 18 or newer, no packages.
     js/post.js           glow and edge smoothing (desktop only)
     vendor/              three.js r170, one file
     fonts/ tex/ sky/     four small fonts, eight ground and wall textures, the sky
-    images/              six sample pictures
+    images/              six sample pictures and the still behind the opening screen
     tools/sync-list.mjs  writes the list into index.html
     tools/serve.mjs      a small static server (npm start)
     tools/build.mjs      sync + copy to dist/ (npm run build), for hosts that want a build
